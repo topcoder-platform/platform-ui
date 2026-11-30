@@ -4,7 +4,9 @@
     display: grid;
     gap: $sp-4;
     padding: $sp-4;
-    grid-template-columns: 24px 128px auto 144px 24px;
+    // The text column takes what is left and may shrink below its longest word, so long AI feedback
+    // (paths, inline code, links) wraps inside the scorecard instead of pushing the score past its edge.
+    grid-template-columns: 24px 128px minmax(0, 1fr) 144px 24px;
 
     font-family: "Nunito Sans", sans-serif;
     font-weight: bold;
@@ -51,4 +53,6 @@
 
 .content {
     font-weight: normal;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
