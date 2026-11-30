@@ -154,6 +154,29 @@ describe('PendingTimesheetApprovalsTab', () => {
         })
     })
 
+    it('shows when a reminder was last sent, and nothing when none was', () => {
+        mockedUseFetch.mockReturnValue({
+            error: undefined,
+            isLoading: false,
+            meta: { page: 1, perPage: 50, totalCount: 1, totalPages: 1 },
+            mutate,
+            rows: [
+                buildRow({ reminderSentAt: '2026-11-20T10:00:00.000Z' }),
+                buildRow({ id: 'row-2', reminderSentAt: null }),
+            ],
+        } as never)
+
+        render(<PendingTimesheetApprovalsTab />)
+
+        expect(screen.getByRole('columnheader', { name: 'Reminder Sent Date' }))
+            .toBeTruthy()
+        const [, sentRow, unsentRow] = screen.getAllByRole('row')
+        expect(sentRow.lastElementChild?.textContent)
+            .toBe('Nov 20, 2026')
+        expect(unsentRow.lastElementChild?.textContent)
+            .toBe('')
+    })
+
     it('lists engagement, assignee, work period, submitted date, and approvers', () => {
         render(<PendingTimesheetApprovalsTab />)
 
