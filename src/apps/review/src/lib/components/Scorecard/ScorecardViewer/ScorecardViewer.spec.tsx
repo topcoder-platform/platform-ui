@@ -173,3 +173,24 @@ describe('ScorecardViewer Fill Scorecard action', () => {
             .toBeNull()
     })
 })
+
+describe('ScorecardViewer AI review conclusion', () => {
+    it('keeps the spaces between the conclusion sentences', () => {
+        render(
+            <ScorecardViewer
+                aiFeedback={[
+                    { questionScore: 1, scorecardQuestionId: 'yes-no-question' },
+                    { questionScore: 5, scorecardQuestionId: 'scale-question' },
+                ] as never}
+                scorecard={{ ...scorecard, maxScore: 100 } as ScorecardInfo}
+            />,
+        )
+
+        expect(screen.getByText(/You earned a score of/).textContent)
+            .toBe(
+                'Congratulations! You earned a score of 100.00 out of the maximum of 100.00. '
+                + 'You did a good job on passing the scorecard criteria. '
+                + 'Please check the below sections to see if there is any place for improvement.',
+            )
+    })
+})
