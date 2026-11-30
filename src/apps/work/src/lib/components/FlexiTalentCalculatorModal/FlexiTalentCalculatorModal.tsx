@@ -132,8 +132,8 @@ export interface FlexiTalentCalculatorModalProps {
  * proposal to share with the customer. A lead can have several calculations (e.g. one per
  * resource). They save themselves as they are edited, overwriting the previous values.
  *
- * Without a lead it is a general calculator: nothing is prefilled, and the calculations are the
- * signed-in user's own, saved and deleted the same way.
+ * Without a lead it is a general calculator: nothing is prefilled, and its calculations are shared
+ * the same way, saved and deleted like a lead's.
  */
 export const FlexiTalentCalculatorModal: FC<FlexiTalentCalculatorModalProps> = (
     props: FlexiTalentCalculatorModalProps,
@@ -759,7 +759,8 @@ export const FlexiTalentCalculatorModal: FC<FlexiTalentCalculatorModalProps> = (
                 <p className={styles.subtitle}>
                     {lead
                         ? `Lead ${lead.id}`
-                        : 'General calculation, not linked to a lead. Only you can see the calculations saved here.'}
+                        : 'General calculation, not linked to a lead. Calculations saved here are shared with '
+                            + 'everyone who uses the calculator.'}
                 </p>
 
                 {loading && <LoadingSpinner />}
