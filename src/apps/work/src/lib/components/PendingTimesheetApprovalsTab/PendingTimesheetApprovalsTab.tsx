@@ -55,6 +55,7 @@ const columnLabels = [
     'Work Period',
     'Submitted Date',
     'Approver',
+    'Reminder Sent Date',
 ]
 
 /**
@@ -331,6 +332,8 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
                 <td className={row.approvers.length ? undefined : styles.noApprover}>
                     {formatApprovers(row.approvers)}
                 </td>
+                {/* Blank until a reminder has been sent. */}
+                <td className={styles.noWrap}>{row.reminderSentAt ? formatDate(row.reminderSentAt) : ''}</td>
             </tr>
         ))
     }

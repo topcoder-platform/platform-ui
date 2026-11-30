@@ -12,6 +12,8 @@ export interface PendingApprovalTimesheetApprover {
 export interface PendingApprovalTimesheetRow {
     /** The engagement's current managers; empty when none is assigned. */
     approvers: PendingApprovalTimesheetApprover[]
+    /** When the managers were last reminded about this submission; null when they have not been. */
+    reminderSentAt?: string | null
     assigneeHandle: string
     assigneeId: string
     assignmentId: string

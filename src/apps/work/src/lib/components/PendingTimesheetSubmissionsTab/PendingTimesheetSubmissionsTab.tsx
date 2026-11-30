@@ -24,6 +24,7 @@ import {
 } from '../../models'
 import { sendPendingSubmissionReminders } from '../../services'
 import { formatApprovedTimesheetWorkPeriod } from '../../utils/approved-timesheet.utils'
+import { formatDate } from '../../utils/date.utils'
 import {
     formatApprovers,
     getPreviousWorkWeek,
@@ -56,6 +57,7 @@ const columnLabels = [
     'Assignee',
     'Work Period',
     'Approver',
+    'Reminder Sent Date',
 ]
 
 function getPeriodError(fromDate?: Date, toDate?: Date): string | undefined {
@@ -288,6 +290,8 @@ export const PendingTimesheetSubmissionsTab: FC<PendingTimesheetSubmissionsTabPr
                 <td className={row.approvers.length ? undefined : styles.noApprover}>
                     {formatApprovers(row.approvers)}
                 </td>
+                {/* Blank until a reminder has been sent. */}
+                <td className={styles.noWrap}>{row.reminderSentAt ? formatDate(row.reminderSentAt) : ''}</td>
             </tr>
         ))
     }

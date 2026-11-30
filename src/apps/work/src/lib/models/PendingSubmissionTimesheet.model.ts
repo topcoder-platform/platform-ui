@@ -7,6 +7,8 @@ import { PendingApprovalTimesheetApprover } from './PendingApprovalTimesheet.mod
 export interface PendingSubmissionTimesheetRow {
     /** The engagement's current managers; empty when none is assigned. */
     approvers: PendingApprovalTimesheetApprover[]
+    /** When the member was last reminded about this work period; null when they have not been. */
+    reminderSentAt?: string | null
     assigneeHandle: string
     assigneeId: string
     assignmentId: string
