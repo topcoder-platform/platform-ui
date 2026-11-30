@@ -49,10 +49,12 @@ interface EngagementLeadsFilterProps {
     onFiltersChange: (patch: Partial<EngagementLeadsListFilters>) => void
 }
 
-// The Leads page opens on the leads that still need work: new ones and the ones under review.
+// The Leads page opens on the leads that still need work: new ones, the ones under review, and the
+// partially fulfilled ones that still have resources to place.
 export const DEFAULT_STATUS_GROUPS: string[] = [
     EngagementLeadStatusGroup.NEW,
     EngagementLeadStatusGroup.UNDER_REVIEW,
+    EngagementLeadStatusGroup.PARTIALLY_FULFILLED,
 ]
 
 export const DEFAULT_FILTERS: EngagementLeadsListFilters = {

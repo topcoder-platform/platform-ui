@@ -61,11 +61,11 @@ function renderFilter(onFiltersChange: jest.Mock): void {
 }
 
 describe('EngagementLeadsFilter', () => {
-    it('shows new and under review leads by default', () => {
+    it('shows new, under review and partially fulfilled leads by default', () => {
         renderFilter(jest.fn())
 
         expect(screen.getByTestId('engagement-leads-status-value').textContent)
-            .toBe('New,Under Review')
+            .toBe('New,Under Review,Partially Fulfilled')
     })
 
     it('applies the selected status groups', () => {
@@ -101,10 +101,14 @@ describe('EngagementLeadsFilter', () => {
 
         expect(onFiltersChange)
             .toHaveBeenCalledWith(expect.objectContaining({
-                statusGroups: [EngagementLeadStatusGroup.NEW, EngagementLeadStatusGroup.UNDER_REVIEW],
+                statusGroups: [
+                    EngagementLeadStatusGroup.NEW,
+                    EngagementLeadStatusGroup.UNDER_REVIEW,
+                    EngagementLeadStatusGroup.PARTIALLY_FULFILLED,
+                ],
             }))
         expect(screen.getByTestId('engagement-leads-status-value').textContent)
-            .toBe('New,Under Review')
+            .toBe('New,Under Review,Partially Fulfilled')
     })
 
     describe('without Apply Filters', () => {
