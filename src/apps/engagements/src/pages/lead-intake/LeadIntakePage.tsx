@@ -983,7 +983,7 @@ const LeadIntakePage: FC<LeadIntakePageProps> = (props: LeadIntakePageProps) => 
                                         disabled={submitting}
                                         errors={errors}
                                         fieldProps={{
-                                            hint: 'Examples: 3 months, 6 months, 12 months, ongoing',
+                                            hint: 'Examples: 3 months, 6 months, 12 months',
                                             label: 'Engagement Duration',
                                             required: true,
                                         }}
