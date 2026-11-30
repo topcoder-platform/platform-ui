@@ -133,8 +133,8 @@ export const markEngagementLeadConverted = async (
 )
 
 /**
- * Where a lead's calculations live, or, without a lead, the signed-in user's general calculations
- * from the Leads page. General calculations are private to whoever saved them.
+ * Where a lead's calculations live, or, without a lead, the general calculations from the Leads page.
+ * Both are shared: every talent manager sees and can change them.
  */
 function getCalculationsUrl(leadId: string | undefined): string {
     return leadId ? `${LEADS_URL}/${leadId}/calculations` : `${LEADS_URL}/calculations`

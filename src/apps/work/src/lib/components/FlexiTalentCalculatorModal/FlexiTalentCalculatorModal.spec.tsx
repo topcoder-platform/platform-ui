@@ -436,7 +436,7 @@ describe('FlexiTalentCalculatorModal', () => {
 
         expect(fetchEngagementLeadCalculations)
             .toHaveBeenCalledWith(undefined)
-        expect(screen.getByText(/General calculation, not linked to a lead/))
+        expect(screen.getByText(/General calculation, not linked to a lead. Calculations saved here are shared/))
             .toBeInTheDocument()
         // Nothing to prefill from apart from the usual working day.
         expect(screen.getByLabelText('Account Name'))
