@@ -11,6 +11,7 @@ import {
     fetchEngagements,
     fetchPendingSubmissionTimesheets,
     removeSelectedEngagementAssignment,
+    returnPendingApprovalTimesheet,
 } from './engagements.service'
 
 jest.mock('~/config', () => ({
@@ -246,5 +247,27 @@ describe('fetchPendingSubmissionTimesheets', () => {
         expect(mockedGetAsync.mock.calls[1][0])
             .toBe('https://example.com/engagements/timesheets/pending-submission'
                 + '?fromDate=2026-11-16&toDate=2026-11-20')
+    })
+})
+
+describe('returnPendingApprovalTimesheet', () => {
+    it('returns the submission\'s entries with the reason as corrections and override reason', async () => {
+        const mockedPostAsync = xhrPostAsync as jest.Mock
+        mockedPostAsync.mockResolvedValue({})
+
+        await returnPendingApprovalTimesheet(
+            { assignmentId: 'asg-1', engagementId: 'eng-1', entryIds: ['e1', 'e2'] },
+            'Split the hours by task',
+        )
+
+        expect(mockedPostAsync)
+            .toHaveBeenCalledWith(
+                'https://example.com/engagements/engagements/eng-1/assignments/asg-1/timesheets/return',
+                {
+                    entryIds: ['e1', 'e2'],
+                    overrideReason: 'Split the hours by task',
+                    returnComment: 'Split the hours by task',
+                },
+            )
     })
 })

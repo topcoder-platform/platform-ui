@@ -10,7 +10,7 @@ import {
 
 import { PendingApprovalTimesheetRow } from '../../models'
 import { useFetchPendingApprovalTimesheets } from '../../hooks'
-import { sendPendingApprovalReminders } from '../../services'
+import { returnPendingApprovalTimesheet, sendPendingApprovalReminders } from '../../services'
 import {
     showErrorToast,
     showInfoToast,
@@ -62,6 +62,7 @@ jest.mock('../../hooks', () => ({
     useFetchPendingApprovalTimesheets: jest.fn(),
 }))
 jest.mock('../../services', () => ({
+    returnPendingApprovalTimesheet: jest.fn(),
     sendPendingApprovalReminders: jest.fn(),
 }))
 jest.mock('../../utils/toast.utils', () => ({
@@ -71,6 +72,8 @@ jest.mock('../../utils/toast.utils', () => ({
 }))
 jest.mock('../ConfirmationModal', () => ({
     ConfirmationModal: (props: {
+        children?: JSX.Element
+        confirmDisabled?: boolean
         confirmText: string
         message: string
         onCancel: () => void
@@ -79,7 +82,10 @@ jest.mock('../ConfirmationModal', () => ({
     }) => (
         <div role='dialog' aria-label={props.title}>
             <p>{props.message}</p>
-            <button onClick={props.onConfirm} type='button'>{`Confirm ${props.confirmText}`}</button>
+            {props.children}
+            <button disabled={props.confirmDisabled} onClick={props.onConfirm} type='button'>
+                {`Confirm ${props.confirmText}`}
+            </button>
             <button onClick={props.onCancel} type='button'>Cancel</button>
         </div>
     ),
@@ -99,6 +105,9 @@ const mockedUseFetch = useFetchPendingApprovalTimesheets as jest.MockedFunction<
 >
 const mockedSendReminders = sendPendingApprovalReminders as jest.MockedFunction<
     typeof sendPendingApprovalReminders
+>
+const mockedReturn = returnPendingApprovalTimesheet as jest.MockedFunction<
+    typeof returnPendingApprovalTimesheet
 >
 
 function buildRow(overrides: Partial<PendingApprovalTimesheetRow> = {}): PendingApprovalTimesheetRow {
@@ -316,6 +325,77 @@ describe('PendingTimesheetApprovalsTab', () => {
         expect(screen.getByText('1 selected'))
             .toBeTruthy()
         expect(screen.getByRole('dialog', { name: 'Send Approval Reminders' }))
+            .toBeTruthy()
+    })
+
+    it('returns the selected timesheets for corrections with a mandatory reason', async () => {
+        mockedReturn.mockResolvedValue(undefined)
+
+        render(<PendingTimesheetApprovalsTab />)
+
+        expect(screen.getByRole('button', { name: 'Return for Corrections' }))
+            .toHaveProperty('disabled', true)
+
+        fireEvent.click(screen.getByLabelText('Select johnsmith Oct 5, 2026 - Oct 9, 2026'))
+        fireEvent.click(screen.getByLabelText('Select janedoe Oct 5, 2026 - Oct 9, 2026'))
+        fireEvent.click(screen.getByRole('button', { name: 'Return for Corrections' }))
+
+        const dialog = screen.getByRole('dialog', { name: 'Return for Corrections' })
+        expect(dialog.textContent)
+            .toContain('Data Engineer - janedoe - Oct 5, 2026 - Oct 9, 2026 - 8 hours')
+        expect(screen.getByRole('button', { name: 'Confirm Return for Corrections' }))
+            .toHaveProperty('disabled', true)
+
+        fireEvent.change(screen.getByLabelText('Corrections required'), {
+            target: { value: ' Split the hours by task ' },
+        })
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Confirm Return for Corrections' }))
+        })
+
+        expect(mockedReturn)
+            .toHaveBeenCalledWith(rows[0], 'Split the hours by task')
+        expect(mockedReturn)
+            .toHaveBeenCalledWith(rows[1], 'Split the hours by task')
+        expect(showSuccessToast)
+            .toHaveBeenCalledWith('Returned 2 timesheets for corrections')
+        expect(screen.queryByRole('dialog'))
+            .toBeNull()
+        expect(screen.getByText('0 selected'))
+            .toBeTruthy()
+        expect(mutate)
+            .toHaveBeenCalled()
+    })
+
+    it('keeps the timesheets that could not be returned selected', async () => {
+        mockedReturn
+            .mockResolvedValueOnce(undefined)
+            .mockRejectedValueOnce(new Error('Only submitted entries can be returned for corrections.'))
+
+        render(<PendingTimesheetApprovalsTab />)
+
+        fireEvent.click(screen.getByLabelText('Select johnsmith Oct 5, 2026 - Oct 9, 2026'))
+        fireEvent.click(screen.getByLabelText('Select janedoe Oct 5, 2026 - Oct 9, 2026'))
+        fireEvent.click(screen.getByRole('button', { name: 'Return for Corrections' }))
+        fireEvent.change(screen.getByLabelText('Corrections required'), {
+            target: { value: 'Split the hours by task' },
+        })
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Confirm Return for Corrections' }))
+        })
+
+        expect(showSuccessToast)
+            .toHaveBeenCalledWith('Returned 1 timesheet for corrections')
+        expect(showErrorToast)
+            .toHaveBeenCalledWith(
+                'Could not return janedoe (Oct 5, 2026 - Oct 9, 2026): '
+                + 'Only submitted entries can be returned for corrections.',
+            )
+        expect(screen.getByText('1 selected'))
+            .toBeTruthy()
+        expect(screen.getByRole('dialog', { name: 'Return for Corrections' }))
             .toBeTruthy()
     })
 

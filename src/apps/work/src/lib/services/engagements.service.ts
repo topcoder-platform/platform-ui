@@ -25,6 +25,7 @@ import {
     PendingApprovalReminderResult,
     PendingApprovalTimesheetListResponse,
     PendingApprovalTimesheetQuery,
+    PendingApprovalTimesheetRow,
     PendingSubmissionReminderResult,
     PendingSubmissionTimesheetListResponse,
     PendingSubmissionTimesheetQuery,
@@ -1117,6 +1118,26 @@ export async function sendPendingApprovalReminders(
         )
     } catch (error) {
         throw normalizeError(error, 'Failed to send approval reminders')
+    }
+}
+
+/**
+ * Returns one submission's entries to the member for corrections, as an administrator. The member is
+ * emailed the reason; the API also records it as the administrator's override reason, which it
+ * requires for an administrator acting on a manager's queue.
+ */
+export async function returnPendingApprovalTimesheet(
+    row: Pick<PendingApprovalTimesheetRow, 'assignmentId' | 'engagementId' | 'entryIds'>,
+    reason: string,
+): Promise<void> {
+    try {
+        await xhrPostAsync<{ entryIds: string[], overrideReason: string, returnComment: string }, unknown>(
+            `${ENGAGEMENTS_ROOT_API_URL}/engagements/${encodeURIComponent(row.engagementId)}`
+                + `/assignments/${encodeURIComponent(row.assignmentId)}/timesheets/return`,
+            { entryIds: row.entryIds, overrideReason: reason, returnComment: reason },
+        )
+    } catch (error) {
+        throw normalizeError(error, 'Failed to return the timesheet for corrections')
     }
 }
 
