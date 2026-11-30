@@ -17,11 +17,27 @@ import {
 
 import styles from './EngagementLeadsFilter.module.scss'
 
+/** How long typing in a search field pauses before the list follows it. */
+export const LEAD_FILTER_DEBOUNCE_MS = 300
+
+/** The applied value of a search field: what was typed, without surrounding spaces. */
+function toSearchFilter(value: string): string | undefined {
+    return value.trim() || undefined
+}
+
+/**
+ * The field's text after the applied filter changed. Text that already means the same filter is kept
+ * as typed, so a space typed between two words is not trimmed away while the list catches up.
+ */
+function syncSearchInput(current: string, applied: string | undefined): string {
+    return toSearchFilter(current) === applied ? current : applied || ''
+}
+
 export interface EngagementLeadsListFilters {
     accountName?: string
     roleTitle?: string
     smu?: string
-    sortBy?: 'createdAt' | 'preferredStartDate'
+    sortBy?: 'createdAt'
     sortOrder?: 'asc' | 'desc'
     /** Empty or unset shows leads in every status. */
     statusGroups?: string[]
@@ -81,7 +97,7 @@ export const EngagementLeadsFilter: FC<EngagementLeadsFilterProps> = (
     const [statusGroups, setStatusGroups] = useState<string[]>(filters.statusGroups || [])
 
     useEffect(() => {
-        setAccountNameInput(filters.accountName || '')
+        setAccountNameInput(current => syncSearchInput(current, filters.accountName))
     }, [filters.accountName])
 
     useEffect(() => {
@@ -89,8 +105,21 @@ export const EngagementLeadsFilter: FC<EngagementLeadsFilterProps> = (
     }, [filters.smu])
 
     useEffect(() => {
-        setRoleTitleInput(filters.roleTitle || '')
+        setRoleTitleInput(current => syncSearchInput(current, filters.roleTitle))
     }, [filters.roleTitle])
+
+    // Account and role title searches apply as the user types, once typing pauses; the SMU applies as
+    // soon as it is picked. Only the statuses wait for Apply Filters.
+    useEffect(() => {
+        const timeout = setTimeout(() => {
+            onFiltersChange({
+                accountName: toSearchFilter(accountNameInput),
+                roleTitle: showRoleTitle ? toSearchFilter(roleTitleInput) : undefined,
+            })
+        }, LEAD_FILTER_DEBOUNCE_MS)
+
+        return () => clearTimeout(timeout)
+    }, [accountNameInput, onFiltersChange, roleTitleInput, showRoleTitle])
 
     useEffect(() => {
         setStatusGroups(filters.statusGroups || [])
@@ -136,7 +165,8 @@ export const EngagementLeadsFilter: FC<EngagementLeadsFilterProps> = (
 
     const handleSmuChange = useCallback((event: ChangeEvent<HTMLSelectElement>): void => {
         setSmu(event.target.value)
-    }, [])
+        onFiltersChange({ smu: event.target.value || undefined })
+    }, [onFiltersChange])
 
     const handleRoleTitleChange = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
         setRoleTitleInput(event.target.value)
