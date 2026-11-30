@@ -34,6 +34,7 @@ import {
     hasFutureWorkDate,
     hasRowValidationError,
     isRowDeletable,
+    isRowReturned,
     sumSelectedTotals,
     TIMESHEET_FUTURE_WORK_PERIOD_MESSAGE,
     toWorkDateString,
@@ -56,7 +57,13 @@ interface AdminTimesheetViewProps {
 
 /** Which override the reason dialog is collecting a reason for. */
 type PendingOverride = 'correct' | 'reopen' | 'revert' | 'submit'
-type StatusFilter = TimesheetReviewStatus
+/**
+ * Entries returned for corrections are drafts with a `returnedAt`, not a status of their own, so this
+ * filter value exists only in the view: it shows the returned drafts out of the Pending Approval load.
+ */
+const RETURNED_FILTER = 'RETURNED'
+
+type StatusFilter = TimesheetReviewStatus | typeof RETURNED_FILTER
 
 interface OverrideCopy {
     confirmLabel: string
@@ -132,6 +139,10 @@ const STATUS_FILTER_OPTIONS = [
     {
         label: 'Approved',
         value: TimesheetEntryStatus.APPROVED,
+    },
+    {
+        label: 'Returned for Corrections',
+        value: RETURNED_FILTER,
     },
 ]
 
@@ -230,6 +241,7 @@ const AdminTimesheetView: FC<AdminTimesheetViewProps> = (props: AdminTimesheetVi
     const queuedAddRange = useRef<DateRange | undefined>()
 
     const isApprovedView = statusFilter === TimesheetEntryStatus.APPROVED
+    const isReturnedView = statusFilter === RETURNED_FILTER
 
     useEffect(() => {
         const loadedRows = buildRowsFromEntries(props.timesheet.entries)
@@ -256,8 +268,10 @@ const AdminTimesheetView: FC<AdminTimesheetViewProps> = (props: AdminTimesheetVi
     const filteredRows = useMemo(
         () => rows.filter(row => (isApprovedView
             ? row.status === TimesheetEntryStatus.APPROVED
-            : row.status !== TimesheetEntryStatus.APPROVED)),
-        [isApprovedView, rows],
+            : isReturnedView
+                ? isRowReturned(row)
+                : row.status !== TimesheetEntryStatus.APPROVED)),
+        [isApprovedView, isReturnedView, rows],
     )
     const selectedRows = useMemo(
         () => filteredRows.filter(row => selectedDates.includes(row.workDate)),
@@ -374,9 +388,9 @@ const AdminTimesheetView: FC<AdminTimesheetViewProps> = (props: AdminTimesheetVi
         }
 
         // The Approved view loads and shows approved entries only, so new draft rows would be
-        // hidden there and could collide with unapproved entries it never loaded. Switch to Pending
-        // Approval and add the rows once its entries are in.
-        if (isApprovedView) {
+        // hidden there and could collide with unapproved entries it never loaded; the Returned view
+        // hides new drafts too. Switch to Pending Approval and add the rows once its entries are in.
+        if (isApprovedView || isReturnedView) {
             queuedAddRange.current = { fromDate, toDate }
             setStatusFilter(TimesheetEntryStatus.SUBMITTED)
             setSelectedDates([])
@@ -400,6 +414,7 @@ const AdminTimesheetView: FC<AdminTimesheetViewProps> = (props: AdminTimesheetVi
         addRangeError,
         fromDate,
         isApprovedView,
+        isReturnedView,
         props.timesheet.assignment,
         rows,
         toDate,
@@ -982,7 +997,7 @@ const AdminTimesheetView: FC<AdminTimesheetViewProps> = (props: AdminTimesheetVi
                         }}
                     />
                 </section>
-                {isApprovedView && (
+                {(isApprovedView || isReturnedView) && (
                     <p>New entries are added in the Pending Approval view.</p>
                 )}
                 {addRangeError && <p className={styles.error}>{addRangeError}</p>}

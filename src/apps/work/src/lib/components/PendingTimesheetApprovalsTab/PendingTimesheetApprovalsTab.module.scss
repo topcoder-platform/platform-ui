@@ -29,6 +29,39 @@
     gap: 12px;
 }
 
+.toolbarActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.returnList {
+    margin: 12px 0;
+    padding-left: 20px;
+    list-style: disc;
+    font-size: 14px;
+}
+
+.returnReasonLabel {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.returnReason {
+    display: block;
+    width: 100%;
+    min-height: 100px;
+    margin-top: 8px;
+    border: 1px solid $black-20;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: inherit;
+    font-weight: normal;
+    font-size: 14px;
+    resize: vertical;
+}
+
 .selectionInfo {
     display: inline-flex;
     align-items: center;
