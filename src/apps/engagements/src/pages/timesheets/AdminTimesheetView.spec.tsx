@@ -246,6 +246,34 @@ describe('AdminTimesheetView', () => {
         mockGetAudit.mockResolvedValue([])
     })
 
+    it('shows only the entries returned for corrections under Returned for Corrections', async () => {
+        const user = userEvent.setup()
+        renderView([
+            entry({ status: TimesheetEntryStatus.SUBMITTED }),
+            entry({
+                id: 'entry-2',
+                returnComment: 'Split the hours by task',
+                returnedAt: '2026-09-09T10:00:00.000Z',
+                returnedByHandle: 'maryj',
+                workDate: '2026-09-08',
+            }),
+        ])
+
+        await user.selectOptions(screen.getByLabelText('Status'), 'RETURNED')
+
+        expect(screen.queryByLabelText('Hours worked on 07-09-2026'))
+            .toBeNull()
+        expect(screen.getByLabelText('Hours worked on 08-09-2026'))
+            .toBeInTheDocument()
+        // Returned entries are drafts, so they come from the same load as Pending Approval.
+        expect(mockGetTimesheet)
+            .toHaveBeenLastCalledWith('eng-1', 'asg-1', {
+                fromDate: undefined,
+                status: undefined,
+                toDate: undefined,
+            })
+    })
+
     it('lets an administrator edit any row, including a submitted one', () => {
         renderView([entry({ status: TimesheetEntryStatus.SUBMITTED })])
 
