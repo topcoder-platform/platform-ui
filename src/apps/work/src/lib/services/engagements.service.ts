@@ -1095,6 +1095,10 @@ export async function fetchPendingApprovalTimesheets(
             params.set('perPage', String(query.perPage))
         }
 
+        if (query.sortOrder) {
+            params.set('sortOrder', query.sortOrder)
+        }
+
         const queryString = params.toString()
 
         return await xhrGetAsync<PendingApprovalTimesheetListResponse>(

@@ -32,6 +32,7 @@ export function useFetchPendingApprovalTimesheets(
             query.excludeTestProjects ? 'exclude-test-projects' : '',
             String(query.page || ''),
             String(query.perPage || ''),
+            query.sortOrder || '',
         ]
         : undefined
 

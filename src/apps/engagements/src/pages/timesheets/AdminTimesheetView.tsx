@@ -270,7 +270,8 @@ const AdminTimesheetView: FC<AdminTimesheetViewProps> = (props: AdminTimesheetVi
             ? row.status === TimesheetEntryStatus.APPROVED
             : isReturnedView
                 ? isRowReturned(row)
-                : row.status !== TimesheetEntryStatus.APPROVED)),
+                // Returned entries have their own filter, so Pending Approval leaves them out.
+                : row.status !== TimesheetEntryStatus.APPROVED && !isRowReturned(row))),
         [isApprovedView, isReturnedView, rows],
     )
     const selectedRows = useMemo(

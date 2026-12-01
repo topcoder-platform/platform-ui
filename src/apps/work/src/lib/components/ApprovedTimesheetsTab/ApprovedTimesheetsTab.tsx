@@ -29,7 +29,7 @@ import {
 import { ErrorMessage } from '../ErrorMessage'
 import { LoadingSpinner } from '../LoadingSpinner'
 import { Pagination } from '../Pagination'
-import { TimesheetEngagementLink } from '../TimesheetEngagementLink'
+import { TimesheetEngagementLink, TimesheetWorkPeriodLink } from '../TimesheetEngagementLink'
 
 import { PayApprovedTimesheetsModal } from './PayApprovedTimesheetsModal'
 import styles from './ApprovedTimesheetsTab.module.scss'
@@ -261,15 +261,21 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
                 </td>
                 <td className={styles.engagementTitle}>
                     <TimesheetEngagementLink
-                        assignmentId={row.assignmentId}
                         engagementId={row.engagementId}
                         engagementTitle={row.engagementTitle}
-                        status='APPROVED'
+                        projectId={row.projectId}
                     />
                 </td>
                 <td className={styles.memberHandle}>{row.assigneeHandle || '-'}</td>
                 <td>{formatHoursLeft(row.hoursLeft)}</td>
-                <td className={styles.noWrap}>{formatApprovedTimesheetWorkPeriod(row)}</td>
+                <td className={styles.noWrap}>
+                    <TimesheetWorkPeriodLink
+                        assignmentId={row.assignmentId}
+                        engagementId={row.engagementId}
+                        status='APPROVED'
+                        workPeriod={formatApprovedTimesheetWorkPeriod(row)}
+                    />
+                </td>
                 <td>{formatApprover(row)}</td>
                 <td className={styles.notes}>{row.approvalComment || '-'}</td>
             </tr>
