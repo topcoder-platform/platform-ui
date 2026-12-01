@@ -274,6 +274,24 @@ describe('AdminTimesheetView', () => {
             })
     })
 
+    it('leaves the entries returned for corrections out of Pending Approval', () => {
+        renderView([
+            entry({ status: TimesheetEntryStatus.SUBMITTED }),
+            entry({
+                id: 'entry-2',
+                returnComment: 'Split the hours by task',
+                returnedAt: '2026-09-09T10:00:00.000Z',
+                returnedByHandle: 'maryj',
+                workDate: '2026-09-08',
+            }),
+        ])
+
+        expect(screen.getByLabelText('Hours worked on 07-09-2026'))
+            .toBeInTheDocument()
+        expect(screen.queryByLabelText('Hours worked on 08-09-2026'))
+            .toBeNull()
+    })
+
     it('lets an administrator edit any row, including a submitted one', () => {
         renderView([entry({ status: TimesheetEntryStatus.SUBMITTED })])
 
