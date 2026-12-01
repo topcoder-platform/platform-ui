@@ -9,6 +9,7 @@ import {
 import {
     createEngagement,
     fetchEngagements,
+    fetchPendingApprovalTimesheets,
     fetchPendingSubmissionTimesheets,
     removeSelectedEngagementAssignment,
     returnPendingApprovalTimesheet,
@@ -269,5 +270,17 @@ describe('returnPendingApprovalTimesheet', () => {
                     returnComment: 'Split the hours by task',
                 },
             )
+    })
+})
+
+describe('fetchPendingApprovalTimesheets', () => {
+    it('passes the submitted date sort order', async () => {
+        const mockedGetAsync = xhrGetAsync as jest.Mock
+        mockedGetAsync.mockResolvedValue({ data: [], meta: {} })
+
+        await fetchPendingApprovalTimesheets({ page: 1, perPage: 50, sortOrder: 'desc' })
+
+        expect(mockedGetAsync.mock.calls.at(-1)[0])
+            .toBe('https://example.com/engagements/timesheets/pending-approval?page=1&perPage=50&sortOrder=desc')
     })
 })

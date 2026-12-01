@@ -38,6 +38,8 @@ export interface PendingApprovalTimesheetQuery {
     fromDate?: string
     page?: number
     perPage?: number
+    /** By submitted date: oldest first (`asc`, the API's default) or newest first. */
+    sortOrder?: 'asc' | 'desc'
     /** YYYY-MM-DD */
     toDate?: string
 }

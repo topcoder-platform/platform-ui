@@ -29,6 +29,17 @@
     gap: 12px;
 }
 
+.sortButton {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+}
+
 .toolbarActions {
     display: flex;
     flex-wrap: wrap;

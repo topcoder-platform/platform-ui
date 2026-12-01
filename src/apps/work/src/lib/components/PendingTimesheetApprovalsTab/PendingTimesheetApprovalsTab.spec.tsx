@@ -238,11 +238,33 @@ describe('PendingTimesheetApprovalsTab', () => {
                         fromDate: '2026-10-01',
                         page: 1,
                         perPage: 50,
+                        sortOrder: 'asc',
                         toDate: '2026-10-31',
                     },
                     true,
                 )
         })
+    })
+
+    it('sorts by submitted date, oldest first, and flips the order from the column header', () => {
+        render(<PendingTimesheetApprovalsTab />)
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(expect.objectContaining({ sortOrder: 'asc' }), true)
+
+        const header = screen.getByRole('button', { name: /Submitted Date/ })
+        expect(header.closest('th')
+            ?.getAttribute('aria-sort'))
+            .toBe('ascending')
+
+        fireEvent.click(header)
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, sortOrder: 'desc' }), true)
+        expect(screen.getByRole('button', { name: /Submitted Date/ })
+            .closest('th')
+            ?.getAttribute('aria-sort'))
+            .toBe('descending')
     })
 
     it('does not request an inverted work period', () => {

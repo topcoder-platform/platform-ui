@@ -49,11 +49,13 @@ const RETURN_REASON_MAX_LENGTH = 1000
 const RETURN_DESCRIPTION = 'You are about to return the following timesheets for correction. '
     + 'Please provide the required corrections and confirm the action. Each member will receive an email notification.'
 
+const SUBMITTED_DATE_COLUMN = 'Submitted Date'
+
 const columnLabels = [
     'Engagement Name',
     'Assignee',
     'Work Period',
-    'Submitted Date',
+    SUBMITTED_DATE_COLUMN,
     'Approver',
     'Reminder Sent Date',
 ]
@@ -120,6 +122,8 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
     const [toDate, setToDate] = useState<Date | undefined>()
     const [page, setPage] = useState<number>(1)
     const [perPage, setPerPage] = useState<number>(TIMESHEETS_PAGE_SIZE)
+    // Oldest submission first, so what has waited longest is on top; the header flips it.
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
     // Keyed by row id and kept across pages and filters, so a selection can span engagements.
     const [selectedRows, setSelectedRows] = useState<Record<string, PendingApprovalTimesheetRow>>({})
     const [isConfirmOpen, setIsConfirmOpen] = useState<boolean>(false)
@@ -142,7 +146,7 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
 
     useEffect(() => {
         setPage(1)
-    }, [engagementFilter, excludeTestProjects, fromDateFilter, toDateFilter])
+    }, [engagementFilter, excludeTestProjects, fromDateFilter, sortOrder, toDateFilter])
 
     // An inverted range is shown as an error and never sent.
     const pendingResult = useFetchPendingApprovalTimesheets(
@@ -152,6 +156,7 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
             fromDate: fromDateFilter,
             page,
             perPage,
+            sortOrder,
             toDate: toDateFilter,
         },
         !isRangeInverted,
@@ -373,7 +378,31 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
                                     type='checkbox'
                                 />
                             </th>
-                            {columnLabels.map(label => <th key={label}>{label}</th>)}
+                            {columnLabels.map(label => (
+                                <th
+                                    aria-sort={label === SUBMITTED_DATE_COLUMN
+                                        ? (sortOrder === 'asc' ? 'ascending' : 'descending')
+                                        : undefined}
+                                    key={label}
+                                >
+                                    {label === SUBMITTED_DATE_COLUMN
+                                        ? (
+                                            <button
+                                                className={styles.sortButton}
+                                                onClick={() => setSortOrder(
+                                                    current => (current === 'asc' ? 'desc' : 'asc'),
+                                                )}
+                                                title={sortOrder === 'asc'
+                                                    ? 'Oldest first. Click for newest first.'
+                                                    : 'Newest first. Click for oldest first.'}
+                                                type='button'
+                                            >
+                                                {`${label} ${sortOrder === 'asc' ? '\u2191' : '\u2193'}`}
+                                            </button>
+                                        )
+                                        : label}
+                                </th>
+                            ))}
                         </tr>
                     </thead>
                     <tbody>
