@@ -47,7 +47,7 @@ const FILTER_DEBOUNCE_MS = 300
 /** The API's limit on the corrections sent back to the member. */
 const RETURN_REASON_MAX_LENGTH = 1000
 const RETURN_DESCRIPTION = 'You are about to return the following timesheets for correction. '
-    + 'Please provide the required corrections and confirm the action. Each member is emailed them.'
+    + 'Please provide the required corrections and confirm the action. Each member will receive an email notification.'
 
 const columnLabels = [
     'Engagement Name',
