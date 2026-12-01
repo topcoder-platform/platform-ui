@@ -1,6 +1,6 @@
 /* eslint-disable import/no-extraneous-dependencies, ordered-imports/ordered-imports */
 import type { PropsWithChildren } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import { ChallengeDetailContext } from '../../contexts'
 import type { AiWorkflowRun } from '../../hooks'
@@ -21,6 +21,7 @@ jest.mock('../../contexts', () => {
 
     return {
         ChallengeDetailContext: React.createContext({}),
+        ReviewAppContext: React.createContext({ loginUserInfo: { userId: 'reviewer' } }),
     }
 })
 
@@ -54,6 +55,9 @@ jest.mock('~/libs/ui', () => {
     }
 
     return {
+        Button: (props: PropsWithChildren<{ onClick: () => void }>) => (
+            <button type='button' onClick={props.onClick}>{props.children}</button>
+        ),
         IconOutline: new Proxy({}, { get: (target, name) => getIcon(String(name)) }),
         Tooltip: (props: PropsWithChildren<unknown>) => <>{props.children}</>,
     }
@@ -83,6 +87,12 @@ jest.mock('../../../config/index.config', () => ({
 
 jest.mock('../../services/aiReview.service', () => ({
     getAiReviewDecisionsCacheKey: (configId: string) => `decisions-${configId}`,
+}))
+
+jest.mock('../TableReview/EscalationModals', () => ({
+    EscalationModals: (props: { escalateTarget?: { id: string }, unlockTarget?: { id: string } }) => (
+        <span>{`Act on ${props.escalateTarget?.id ?? props.unlockTarget?.id}`}</span>
+    ),
 }))
 
 jest.mock('./AiWorkflowRunStatus', () => ({
@@ -148,7 +158,7 @@ const buildRun = (overrides: Partial<AiWorkflowRun>): AiWorkflowRun => ({
  * @param run - The latest run returned by `useFetchAiWorkflowsRuns`.
  * @returns The table row of `workflow-1`.
  */
-const renderWorkflowRow = (run: AiWorkflowRun): HTMLElement => {
+const renderWorkflowRow = (run: AiWorkflowRun, overrides: Partial<ChallengeDetailContextModel> = {}): HTMLElement => {
     mockedUseFetchAiWorkflowsRuns.mockReturnValue({ isLoading: false, runs: [run] })
 
     const context = {
@@ -157,6 +167,7 @@ const renderWorkflowRow = (run: AiWorkflowRun): HTMLElement => {
         isLoadingAiReviewConfig: false,
         isLoadingAiReviewDecisions: false,
         resourceMemberIdMapping: {},
+        ...overrides,
     } as unknown as ChallengeDetailContextModel
 
     render(
@@ -177,6 +188,32 @@ describe('AiReviewsTable', () => {
         mockedUseFetchAiWorkflowsRuns.mockReset()
         mockRolePermissions.hasCopilotRole = false
         mockRolePermissions.isAdmin = false
+    })
+
+    it.each([
+        ['Reviewer', true, 'Escalate'],
+        ['Copilot', true, 'Unlock'],
+        ['Submitter', true, undefined],
+        ['Reviewer', false, undefined],
+    ] as const)('offers the screening action for %s (phase open=%s)', (role, open, action) => {
+        mockRolePermissions.hasCopilotRole = role === 'Copilot'
+        renderWorkflowRow(buildRun({}), {
+            aiReviewConfig: { mode: 'AI_GATING' },
+            aiReviewDecisionsBySubmissionId: {
+                'submission-1': { ...buildDecision(), status: 'FAILED', submissionLocked: true },
+            },
+            challengeInfo: { phases: [{ isOpen: open, name: 'AI Screening' }] },
+            myResources: [{ roleName: role }],
+            resources: [],
+        } as unknown as Partial<ChallengeDetailContextModel>)
+        if (action) {
+            fireEvent.click(screen.getByRole('button', { name: action }))
+            expect(screen.getByText('Act on submission-1'))
+                .toBeTruthy()
+        } else {
+            expect(screen.queryByRole('button', { name: /^(Escalate|Unlock)$/ }))
+                .toBeNull()
+        }
     })
 
     it('hides the re-run action from users that are neither admin nor copilot', () => {

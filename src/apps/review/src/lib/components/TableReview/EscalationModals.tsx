@@ -8,24 +8,23 @@ import {
     AiReviewEscalationDecision,
     createAiReviewEscalation,
     updateAiReviewEscalation,
-} from '../../services'
-import type { SubmissionReviewerRow } from '../common/types'
-import { getProfileUrl } from '../common'
+} from '../../services/aiReviewEscalation.service'
+import { getProfileUrl } from '../common/columnUtils'
 import { AiReviewDecisionEscalation } from '../../models'
 
 import styles from './TableReview.module.scss'
 
 interface Props {
-    escalateTarget?: SubmissionReviewerRow | undefined
-    setEscalateTarget: (val?: SubmissionReviewerRow) => void
-    unlockTarget?: SubmissionReviewerRow | undefined
-    setUnlockTarget: (val?: SubmissionReviewerRow) => void
+    escalateTarget?: { id?: string } | undefined
+    setEscalateTarget: (value: undefined) => void
+    unlockTarget?: { id?: string } | undefined
+    setUnlockTarget: (value: undefined) => void
     verifyTarget?: {
-        submission: SubmissionReviewerRow
+        submission: { id?: string }
         decision: AiReviewEscalationDecision
         escalations: AiReviewDecisionEscalation[]
     } | undefined
-    setVerifyTarget: (val?: any) => void
+    setVerifyTarget: (value: undefined) => void
     escalationDecisionBySubmissionId: Map<string, AiReviewEscalationDecision>
     revalidateEscalationData: () => Promise<void>
     handleByMemberId: Map<string, { handle?: string; color?: string }>
