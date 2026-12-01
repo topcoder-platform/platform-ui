@@ -3,9 +3,12 @@ import {
     fireEvent,
     render,
     screen,
+    waitFor,
     within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+
+import { fetchAssignmentPaymentSplits } from '../../services/payments.service'
 
 import {
     EngagementAssignmentRow,
@@ -52,6 +55,9 @@ jest.mock('../../constants', () => ({
 jest.mock('../../utils', () => ({
     ...jest.requireActual('../../utils/date.utils'),
     ...jest.requireActual('../../utils/payment.utils'),
+}))
+jest.mock('../../services/payments.service', () => ({
+    fetchAssignmentPaymentSplits: jest.fn(),
 }))
 jest.mock('../Pagination', () => ({
     Pagination: (props: { total: number }) => <div>{`Pagination: ${props.total}`}</div>,
@@ -134,7 +140,63 @@ function getMemberHandles(): string[] {
             .getAllByRole('cell')[0].textContent || '')
 }
 
+const mockedFetchPayments = fetchAssignmentPaymentSplits as jest.MockedFunction<
+    typeof fetchAssignmentPaymentSplits
+>
+
 describe('EngagementAssignmentsTable', () => {
+    beforeEach(() => {
+        mockedFetchPayments.mockReset()
+        mockedFetchPayments.mockResolvedValue([])
+    })
+
+    it('shows total hours and hours left instead of the assignment dates', async () => {
+        mockedFetchPayments.mockImplementation(async assignmentId => (assignmentId === 'a1'
+            ? [
+                { details: [{ hoursWorked: '40', status: 'PAID' }] },
+                { details: [{ hoursWorked: '8', status: 'CANCELLED' }] },
+            ]
+            : Promise.reject(new Error('finance is down'))) as never)
+
+        renderTable([
+            buildRow('a1', 'first_member', 'ASSIGNED', 'React Developer', 'Payment Testing', '', {
+                totalHours: '160',
+            }),
+            buildRow('a2', 'second_member', 'ASSIGNED', 'Data Engineer', 'API Rollout', '', {
+                totalHours: '80',
+            }),
+            buildRow('a3', 'third_member', 'ASSIGNED', 'React Reviewer', 'API Rollout'),
+        ])
+
+        const headers = screen.getAllByRole('columnheader')
+            .map(header => header.textContent)
+        expect(headers)
+            .toEqual(expect.arrayContaining(['Total Hours', 'Hours Left']))
+        expect(headers)
+            .not.toEqual(expect.arrayContaining(['Start Date', 'End Date']))
+
+        const cellsOf = (index: number): string[] => within(screen.getAllByRole('row')[index])
+            .getAllByRole('cell')
+            .map(cell => cell.textContent || '')
+
+        expect(cellsOf(1)[4])
+            .toBe('160')
+        expect(cellsOf(1)[5])
+            .toBe('Loading...')
+
+        // Only the paid, not the cancelled, hours count; a failed lookup says so; no total means no figure.
+        await waitFor(() => expect(cellsOf(1)[5])
+            .toBe('120'))
+        expect(cellsOf(2)[5])
+            .toBe('Unavailable')
+        expect(cellsOf(3)[4])
+            .toBe('-')
+        expect(cellsOf(3)[5])
+            .toBe('-')
+        expect(mockedFetchPayments.mock.calls.map(([assignmentId]) => assignmentId))
+            .toEqual(['a1', 'a2'])
+    })
+
     it('shows only assigned assignments by default', () => {
         render(
             <MemoryRouter>
@@ -235,8 +297,6 @@ describe('EngagementAssignmentsTable', () => {
     })
 
     it.each([
-        ['Start Date', ['first_member', 'third_member', 'second_member']],
-        ['End Date', ['first_member', 'second_member', 'third_member']],
         ['Payment Cycle', ['second_member', 'third_member', 'first_member']],
     ])('sorts by %s and reverses on a second click', (label, ascending) => {
         renderTable()
