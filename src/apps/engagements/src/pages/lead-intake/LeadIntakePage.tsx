@@ -1005,7 +1005,7 @@ const LeadIntakePage: FC<LeadIntakePageProps> = (props: LeadIntakePageProps) => 
                                         disabled={submitting}
                                         errors={errors}
                                         fieldProps={{
-                                            hint: 'Examples: IST, GMT, CET, PST, EST or ANY',
+                                            hint: 'Examples: 9am-5pm IST or 5am-1pm EST or ANY',
                                             label: 'Time Zone Requirement',
                                             required: true,
                                         }}
