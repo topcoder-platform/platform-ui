@@ -40,9 +40,10 @@ loaded data appears in a newly requested report within approximately two minutes
 plus query execution time. Processing runs hourly in both dev and production;
 collection continues between batches.
 
-The existing four-hour EventBridge schedule still prepares the default Campaigns
-report, filter-option query, and `/opportunities` route report. Interactive requests
-refresh independently of that schedule. Browser polling is
+Every four hours, EventBridge prepares filter options at :00 UTC, the default
+Campaigns report at :05, and the `/opportunities` route report at :10. These
+offsets keep the three scheduled requests from starting together.
+Interactive requests refresh independently of those schedules. Browser polling is
 bounded. Concurrency and API throttles cap warehouse pressure, and successful
 responses use `Cache-Control: private, no-store`. Logs contain request IDs and
 service-owned error categories only.
@@ -119,6 +120,7 @@ the `events` hostname can remain active without changing reporting DNS.
 ## Validation commands
 
 ```bash
+python3 -m pip install -r infrastructure/analytics-api/tests/requirements.txt
 python3 -m unittest discover -s infrastructure/analytics-api/tests -v
 python3 -m py_compile infrastructure/analytics-api/src/handler.py
 aws cloudformation validate-template \
@@ -138,7 +140,13 @@ valid token with analytics    -> 200 aggregate JSON, or 202 until the query comp
 The canonical development endpoint is
 `https://api.topcoder-dev.com/v1/analytics`. Preserve existing shared-stage
 route settings when adding 5 requests/second, burst 10, detailed metrics for
-the four `GET` routes and the public `OPTIONS /v1/analytics/{proxy+}` route.
+the five `GET` routes and the public `OPTIONS /v1/analytics/{proxy+}` route.
+The shared API sends analytics preflights to a separate Lambda that returns an
+empty HTTP 204. CloudFront supplies the CORS headers. To verify the deployed
+route, send `OPTIONS /v1/analytics/spacetech` through the public API hostname
+with the dashboard's `Origin`, `Access-Control-Request-Method: GET`, and
+`Access-Control-Request-Headers: authorization`. Expect HTTP 204 with CORS
+headers permitting that origin, method, and header.
 
 `GET /v1/analytics/route` requires `path=/...` and supports the same inclusive
 date range and optional surface as General Analytics. It returns only aggregate
@@ -319,6 +327,7 @@ remains usable. Rollback uses the prior `CodeKey` with the previous template.
 Run the SQL regression tests as well as the handler tests:
 
 ```bash
+python3 -m pip install -r infrastructure/analytics-api/tests/requirements.txt
 python3 -m pip install -r infrastructure/analytics-api/tests/requirements.txt
 python3 -m unittest discover -s infrastructure/analytics-api/tests -v
 ```
