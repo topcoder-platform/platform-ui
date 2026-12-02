@@ -42,6 +42,7 @@ import {
 import { ChallengeDetailContext } from '../../contexts'
 import { getAiReviewDecisionsCacheKey } from '../../services/aiReview.service'
 
+import { ScreeningEscalationActions } from './ScreeningEscalationActions'
 import { AiWorkflowRunStatus } from './AiWorkflowRunStatus'
 import styles from './AiReviewsTable.module.scss'
 
@@ -512,6 +513,11 @@ const AiReviewsTable: FC<AiReviewsTableProps> = props => {
 
     const notesPanel = (
         <>
+            {currentDecision?.submissionLocked && aiReviewConfig?.mode === 'AI_GATING'
+                && challengeDetailContext.challengeInfo?.phases?.some(phase => phase.name === 'AI Screening' && phase.isOpen)
+                && (
+                    <ScreeningEscalationActions decision={currentDecision} />
+                )}
             {/* Unlocked submission: show blue notes banner */}
             {currentDecision?.status === 'HUMAN_OVERRIDE'
                 && !currentDecision?.submissionLocked
