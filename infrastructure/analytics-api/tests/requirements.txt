@@ -1,2 +1,4 @@
 # Local SQL regression engine; not packaged with the Lambda.
 duckdb==2.0.0
+# Parse the CloudFormation resources for routing and schedule regression tests.
+PyYAML>=6,<7
