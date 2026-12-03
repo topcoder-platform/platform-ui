@@ -60,6 +60,7 @@ import {
     ProjectBillingAccountExpiredNotice,
     ProjectListTabs,
     ProjectStatus,
+    WorkPeriodSummaryTab,
 } from '../../../lib/components'
 import {
     canCreateEngagement,
@@ -88,6 +89,7 @@ type EngagementsPageTab =
     | 'paid-work-periods'
     | 'pending-timesheet-approvals'
     | 'pending-timesheet-submissions'
+    | 'work-period-summary'
 
 const TAB_QUERY_PARAM = 'tab'
 
@@ -97,6 +99,7 @@ const APPROVED_TIMESHEETS_TAB: EngagementsPageTab = 'approved-timesheets'
 const PENDING_TIMESHEET_APPROVALS_TAB: EngagementsPageTab = 'pending-timesheet-approvals'
 const PENDING_TIMESHEET_SUBMISSIONS_TAB: EngagementsPageTab = 'pending-timesheet-submissions'
 const PAID_WORK_PERIODS_TAB: EngagementsPageTab = 'paid-work-periods'
+const WORK_PERIOD_SUMMARY_TAB: EngagementsPageTab = 'work-period-summary'
 const LEADS_TAB: EngagementsPageTab = ENGAGEMENTS_LEADS_TAB
 
 /**
@@ -114,6 +117,7 @@ interface TimesheetSubTab {
 
 /** The tabs grouped under the Work Periods tab, in the order they are shown. */
 const TIMESHEET_SUB_TABS: TimesheetSubTab[] = [
+    { adminOnly: false, label: 'Summary', tab: WORK_PERIOD_SUMMARY_TAB },
     { adminOnly: true, label: 'Pending Timesheet Submissions', tab: PENDING_TIMESHEET_SUBMISSIONS_TAB },
     { adminOnly: true, label: 'Pending Timesheet Approvals', tab: PENDING_TIMESHEET_APPROVALS_TAB },
     { adminOnly: false, label: 'Approved Timesheets', tab: APPROVED_TIMESHEETS_TAB },
@@ -504,8 +508,10 @@ export const EngagementsListPage: FC = () => {
     const isPendingTimesheetSubmissionsTab = activeTab === PENDING_TIMESHEET_SUBMISSIONS_TAB
     // The work period tabs load their own rows too.
     const isPaidWorkPeriodsTab = activeTab === PAID_WORK_PERIODS_TAB
+    const isWorkPeriodSummaryTab = activeTab === WORK_PERIOD_SUMMARY_TAB
     const skipsEngagementFetches = isApprovedTimesheetsTab
         || isPaidWorkPeriodsTab
+        || isWorkPeriodSummaryTab
         || isLeadsTab
         || isPendingTimesheetApprovalsTab
         || isPendingTimesheetSubmissionsTab
@@ -839,15 +845,17 @@ export const EngagementsListPage: FC = () => {
         ? (
             isLeadsTab
                 ? 'Leads'
-                : isPaidWorkPeriodsTab
-                    ? 'Paid Work Periods'
-                    : isApprovedTimesheetsTab
-                        ? 'Approved Timesheets'
-                        : isPendingTimesheetApprovalsTab
-                            ? 'Pending Timesheet Approvals'
-                            : isPendingTimesheetSubmissionsTab
-                                ? 'Pending Timesheet Submissions'
-                                : (isAssignmentsTab ? 'All Assignments' : 'All Engagements')
+                : isWorkPeriodSummaryTab
+                    ? 'Work Period Summary'
+                    : isPaidWorkPeriodsTab
+                        ? 'Paid Work Periods'
+                        : isApprovedTimesheetsTab
+                            ? 'Approved Timesheets'
+                            : isPendingTimesheetApprovalsTab
+                                ? 'Pending Timesheet Approvals'
+                                : isPendingTimesheetSubmissionsTab
+                                    ? 'Pending Timesheet Submissions'
+                                    : (isAssignmentsTab ? 'All Assignments' : 'All Engagements')
         )
         : (
             projectResult.project?.name
@@ -1060,6 +1068,20 @@ export const EngagementsListPage: FC = () => {
                 {timesheetTabs}
                 {testProjectsToggle}
                 <PendingTimesheetApprovalsTab excludeTestProjects={hideTestProjects} />
+            </PageWrapper>
+        )
+    }
+
+    if (isWorkPeriodSummaryTab) {
+        return (
+            <PageWrapper
+                pageTitle={pageTitle}
+                breadCrumb={[]}
+            >
+                {pageTabs}
+                {timesheetTabs}
+                {testProjectsToggle}
+                <WorkPeriodSummaryTab excludeTestProjects={hideTestProjects} />
             </PageWrapper>
         )
     }
