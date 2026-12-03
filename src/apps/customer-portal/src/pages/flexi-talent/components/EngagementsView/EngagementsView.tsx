@@ -28,6 +28,7 @@ import {
     getFlexiEngagementList,
     getFlexiEngagementSummary,
 } from '../../../../lib'
+import { formatFlexiDuration } from '../../../../lib/utils/flexi-duration.utils'
 import styles from '../../FlexiTalentPage/FlexiTalentPage.module.scss'
 
 const ENGAGEMENTS_PER_PAGE = 10
@@ -834,7 +835,7 @@ export const EngagementsView: FC = () => {
                                                 )}
                                                 <div>
                                                     <dt>Duration</dt>
-                                                    <dd>{assignment.durationLabel || 'Not set'}</dd>
+                                                    <dd>{formatFlexiDuration(assignment, 'long') || 'Not set'}</dd>
                                                 </div>
                                                 <div>
                                                     <dt>Start</dt>

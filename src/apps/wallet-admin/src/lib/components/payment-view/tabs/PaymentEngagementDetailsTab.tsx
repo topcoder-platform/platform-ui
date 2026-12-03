@@ -1,6 +1,7 @@
 import { FC } from 'react'
 
 import { PaymentEngagementDetails } from '../../../models/WinningDetail'
+import { formatAssignmentDurationWeeks } from '../../../util/assignmentDuration'
 import {
     formatOptionalDate,
     formatOptionalText,
@@ -75,11 +76,7 @@ const PaymentEngagementDetailsTab: FC<PaymentEngagementDetailsTabProps> = (
                 <div className={styles.infoItem}>
                     <span className={styles.label}>Duration</span>
                     <p className={styles.value}>
-                        {props.engagementDetails.durationMonths
-                            ? `${props.engagementDetails.durationMonths} month${
-                                props.engagementDetails.durationMonths === 1 ? '' : 's'
-                            }`
-                            : '-'}
+                        {formatAssignmentDurationWeeks(props.engagementDetails.durationWeeks)}
                     </p>
                 </div>
                 <div className={styles.infoItem}>

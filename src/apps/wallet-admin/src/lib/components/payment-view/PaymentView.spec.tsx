@@ -102,7 +102,7 @@ describe('PaymentView', () => {
             engagementDetails: {
                 assignmentId: 'assignment-123',
                 billingStartDate: '2026-02-16T00:00:00.000Z',
-                durationMonths: 12,
+                durationWeeks: 52,
                 engagementId: 'engagement-456',
                 paymentApproverHandle: 'TonyJ',
                 paymentCycle: 'weekly',
@@ -198,6 +198,8 @@ describe('PaymentView', () => {
         expect(projectLink.getAttribute('href'))
             .toBe(expectedProjectLink)
         expect(screen.getByText('Weekly'))
+            .toBeTruthy()
+        expect(screen.getByText('52 weeks'))
             .toBeTruthy()
         expect(screen.getByText('8'))
             .toBeTruthy()

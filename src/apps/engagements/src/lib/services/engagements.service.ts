@@ -5,6 +5,7 @@ import { fetchSkillsByIds } from '~/libs/shared'
 import { EngagementStatus } from '../models'
 import type { Engagement, EngagementAssignment, EngagementListResponse } from '../models'
 import { normalizePositiveNumericValue } from '../utils'
+import { resolveAssignmentDurationWeeks } from '../utils/assignment-duration.utils'
 
 const BASE_URL = `${EnvironmentConfig.API.V6}/engagements/engagements`
 
@@ -32,6 +33,8 @@ interface BackendEngagementAssignment {
     standardHoursPerDay?: number | string | null
     standardHoursPerWeek?: number | string | null
     paymentCycle?: string
+    durationWeeks?: number | string | null
+    /** Legacy duration in months, returned by older API versions. */
     durationMonths?: number | string | null
     otherRemarks?: string | null
     startDate?: string | null
@@ -196,17 +199,6 @@ const normalizeEnumValue = (
     return normalized || undefined
 }
 
-const normalizeIntegerValue = (
-    value?: string | number | null,
-): number | undefined => {
-    if (value === null || value === undefined) {
-        return undefined
-    }
-
-    const parsed = typeof value === 'number' ? value : Number(value)
-    return Number.isInteger(parsed) ? parsed : undefined
-}
-
 const normalizeAssignments = (assignments?: BackendEngagementAssignment[]): EngagementAssignment[] => {
     if (!Array.isArray(assignments)) {
         return []
@@ -227,7 +219,10 @@ const normalizeAssignments = (assignments?: BackendEngagementAssignment[]): Enga
         return {
             agreementRate,
             createdAt: withDefault('', assignment.createdAt),
-            durationMonths: normalizeIntegerValue(assignment.durationMonths),
+            durationWeeks: resolveAssignmentDurationWeeks(
+                assignment.durationWeeks,
+                assignment.durationMonths,
+            ),
             endDate: normalizeEnumValue(assignment.endDate),
             engagementId: withDefault('', assignment.engagementId),
             id: withDefault('', assignment.id),

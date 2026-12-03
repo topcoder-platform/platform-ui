@@ -66,7 +66,7 @@ interface BackendPaginatedResponse<T> {
 interface AssignmentDetails {
     agreementRate?: string
     candidateWiproId?: string
-    durationMonths?: number | string
+    durationWeeks?: number | string
     endDate?: string
     memberHandle?: string
     memberId?: number | string
@@ -360,11 +360,11 @@ function serializeEngagementPayload(data: EngagementUpsertData): Record<string, 
                         .trim()
                 }
 
-                if (assignment.durationMonths !== undefined && assignment.durationMonths !== '') {
-                    const durationMonths = Number(assignment.durationMonths)
+                if (assignment.durationWeeks !== undefined && assignment.durationWeeks !== '') {
+                    const durationWeeks = Number(assignment.durationWeeks)
 
-                    if (Number.isFinite(durationMonths)) {
-                        entry.durationMonths = String(durationMonths)
+                    if (Number.isFinite(durationWeeks)) {
+                        entry.durationWeeks = String(durationWeeks)
                     }
                 }
 

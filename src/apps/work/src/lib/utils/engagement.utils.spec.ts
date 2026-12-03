@@ -91,6 +91,35 @@ describe('engagement.utils status mappings', () => {
             .toEqual(['active_member'])
     })
 
+    it('normalizes assignment durations to weeks, converting legacy months', () => {
+        const normalized = normalizeEngagement({
+            assignments: [
+                {
+                    durationMonths: 6,
+                    durationWeeks: 12.4,
+                    id: 'assignment-weeks',
+                    memberHandle: 'weeks_member',
+                    status: 'ASSIGNED',
+                },
+                {
+                    durationMonths: 3,
+                    id: 'assignment-legacy',
+                    memberHandle: 'legacy_member',
+                    status: 'ASSIGNED',
+                },
+                {
+                    id: 'assignment-none',
+                    memberHandle: 'no_duration_member',
+                    status: 'ASSIGNED',
+                },
+            ],
+            id: 'engagement-1',
+        } as any)
+
+        expect(normalized.assignments.map(assignment => assignment.durationWeeks))
+            .toEqual([12.4, 13, undefined])
+    })
+
     it('normalizes and formats internal account fields', () => {
         const normalized = normalizeEngagement({
             account: 'Acme Corp',

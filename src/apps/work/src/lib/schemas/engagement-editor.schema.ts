@@ -3,7 +3,7 @@ import * as yup from 'yup'
 interface EngagementEditorSchemaAssignmentDetails {
     agreementRate?: string
     candidateWiproId?: string
-    durationMonths?: number | string
+    durationWeeks?: number | string
     memberHandle?: string
     otherRemarks?: string
     paymentCycle?: string
@@ -139,7 +139,7 @@ function hasCompleteAssignmentDetails(
         && !!startDate
         && !!parsedStartDate
         && !Number.isNaN(parsedStartDate.getTime())
-        && toPositiveInteger(detail.durationMonths) !== undefined
+        && isPositiveDecimal(detail.durationWeeks, 2)
         && isPositiveDecimal(detail.ratePerHour)
         && isPositiveDecimal(detail.standardHoursPerDay, 2)
         // Total hours are optional, but when given must be a positive amount.

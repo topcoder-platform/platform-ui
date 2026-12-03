@@ -1,5 +1,10 @@
-/* eslint-disable import/no-extraneous-dependencies, ordered-imports/ordered-imports */
-import { render } from '@testing-library/react'
+/* eslint-disable import/no-extraneous-dependencies, ordered-imports/ordered-imports, react/jsx-no-bind */
+import {
+    act,
+    fireEvent,
+    render,
+    screen,
+} from '@testing-library/react'
 
 import AcceptApplicationModal from './AcceptApplicationModal'
 
@@ -34,17 +39,37 @@ jest.mock('~/libs/ui', () => ({
 })
 
 jest.mock('../form', () => ({
-    StartDateTimeInput: (props: { label: string }): JSX.Element => mockStartDateTimeInput(props),
+    StartDateTimeInput: (props: {
+        label: string
+        onChange: (value: Date | null) => void
+    }): JSX.Element => {
+        mockStartDateTimeInput(props)
+
+        return (
+            <button
+                onClick={() => props.onChange(new Date('2026-04-15T12:00:00.000Z'))}
+                type='button'
+            >
+                {props.label}
+            </button>
+        )
+    },
+}))
+
+jest.mock('../../constants', () => ({
+    ASSIGNMENT_SOURCE_LABELS: {},
+    ASSIGNMENT_SOURCES: [],
 }))
 
 jest.mock('../../utils', () => ({
-    calculateAssignmentRatePerWeek: jest.fn(() => ''),
-    sanitizePositiveNumericInput: jest.fn((value: string) => value),
-    serializeTentativeAssignmentDate: jest.fn((value: Date) => value.toISOString()),
-    toPositiveInteger: jest.fn(() => 1),
-    toPositiveNumber: jest.fn(() => 1),
-    toPositiveNumberWithMaxDecimalPlaces: jest.fn(() => 1),
+    ...jest.requireActual('../../utils/assignment-rates.utils'),
+    ...jest.requireActual('../../utils/assignment-duration.utils'),
+    serializeTentativeAssignmentDate: (value: Date) => value.toISOString(),
 }))
+
+function getInput(label: string): HTMLInputElement {
+    return screen.getByLabelText(label) as HTMLInputElement
+}
 
 describe('AcceptApplicationModal', () => {
     beforeEach(() => {
@@ -61,15 +86,50 @@ describe('AcceptApplicationModal', () => {
             />,
         )
 
-        const startDateTimeInputProps = mockStartDateTimeInput
-            .mock.calls[mockStartDateTimeInput.mock.calls.length - 1][0] as {
-            label: string
-            minDate?: Date | null
-        }
+        const startDateTimeInputProps = mockStartDateTimeInput.mock.calls
+            .map(call => call[0] as { label: string, minDate?: Date | null })
+            .find(props => props.label === 'Billing start date')
 
-        expect(startDateTimeInputProps.label)
-            .toBe('Billing start date')
-        expect(startDateTimeInputProps.minDate)
+        expect(startDateTimeInputProps)
+            .toBeDefined()
+        expect(startDateTimeInputProps?.minDate)
             .toBeUndefined()
+    })
+
+    it('captures duration in weeks and prefills total hours, keeping a manual override', async () => {
+        const onConfirm = jest.fn()
+
+        render(
+            <AcceptApplicationModal
+                application={undefined}
+                onCancel={jest.fn()}
+                onConfirm={onConfirm}
+                open
+            />,
+        )
+
+        fireEvent.click(screen.getByRole('button', { name: 'Billing start date' }))
+        fireEvent.change(getInput('Duration (Weeks) *'), { target: { value: '12.4' } })
+        fireEvent.change(getInput('Rate per hour *'), { target: { value: '10' } })
+        fireEvent.change(getInput('Standard hours per day *'), { target: { value: '8' } })
+
+        expect(getInput('Total hours').value)
+            .toBe('496')
+
+        fireEvent.change(getInput('Total hours'), { target: { value: '450' } })
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+        })
+
+        expect(onConfirm)
+            .toHaveBeenCalledWith(expect.objectContaining({
+                durationWeeks: 12.4,
+                standardHoursPerDay: 8,
+                totalHours: 450,
+            }))
+        expect(onConfirm.mock.calls[0][0])
+            .not
+            .toHaveProperty('durationMonths')
     })
 })

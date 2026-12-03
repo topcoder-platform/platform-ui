@@ -124,13 +124,15 @@ describe('fetchWinningPaymentDetails', () => {
                 engagementDetails: {
                     assignmentId: 'assignment-123',
                     billingStartDate: '2026-02-16T00:00:00.000Z',
-                    durationMonths: 3,
+                    durationWeeks: 13,
                     engagementId: 'engagement-456',
                     engagementTitle: 'Snowflake Developer',
                     otherRemarks: 'Complete onboarding within the first week.',
+                    paymentCycle: 'WEEKLY',
                     projectId: 'project-789',
                     projectName: 'V6 project',
                     ratePerHour: '60',
+                    standardHoursPerDay: 8,
                     standardHoursPerWeek: 40,
                 },
                 workLog: {
@@ -168,6 +170,7 @@ describe('fetchWinningPaymentDetails', () => {
                 assignments: [
                     {
                         durationMonths: 3,
+                        durationWeeks: 12.4,
                         id: 'assignment-123',
                         memberHandle: 'sathya22in',
                         memberId: '40123456',
@@ -190,13 +193,15 @@ describe('fetchWinningPaymentDetails', () => {
                 engagementDetails: {
                     assignmentId: 'assignment-123',
                     billingStartDate: '2026-02-16T00:00:00.000Z',
-                    durationMonths: 3,
+                    durationWeeks: 12.4,
                     engagementId: 'engagement-456',
                     engagementTitle: 'Snowflake Developer',
                     otherRemarks: 'Complete onboarding within the first week.',
+                    paymentCycle: 'WEEKLY',
                     projectId: 'project-789',
                     projectName: 'V6 project',
                     ratePerHour: '60',
+                    standardHoursPerDay: 8,
                     standardHoursPerWeek: 40,
                 },
                 workLog: {
@@ -214,6 +219,45 @@ describe('fetchWinningPaymentDetails', () => {
                 3,
                 'https://example.com/v6/engagements/engagements/engagement-456',
             )
+    })
+})
+
+describe('fetchWinningPaymentDetails duration normalization', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it.each([
+        [{ durationWeeks: 12.4 }, 12.4],
+        [{ durationMonths: 6 }, 26],
+        [{}, undefined],
+    ])('resolves finance engagement details %p to %p weeks', async (duration, expectedWeeks) => {
+        const mockedGetAsync = xhrGetAsync as jest.Mock
+
+        mockedGetAsync.mockResolvedValueOnce({
+            data: {
+                engagementDetails: {
+                    ...duration,
+                    engagementId: 'engagement-456',
+                    ratePerHour: '60',
+                },
+            },
+            status: 'success',
+        })
+
+        const result = await fetchWinningPaymentDetails({
+            externalId: 'engagement-456',
+            id: 'winning-1',
+            type: 'engagement payment',
+        } as Winning)
+
+        expect(result.engagementDetails?.durationWeeks)
+            .toBe(expectedWeeks)
+        expect(result.engagementDetails)
+            .not
+            .toHaveProperty('durationMonths')
+        expect(mockedGetAsync)
+            .toHaveBeenCalledTimes(1)
     })
 })
 
