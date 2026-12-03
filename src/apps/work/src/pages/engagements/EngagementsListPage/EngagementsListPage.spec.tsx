@@ -202,6 +202,12 @@ jest.mock('../../../lib/components', () => ({
     ErrorMessage: (props: { message: string }) => <div>{props.message}</div>,
     LoadingSpinner: () => <div>Loading</div>,
     Pagination: () => <div>Pagination</div>,
+    PaidWorkPeriodsTab: (props: { excludeTestProjects?: boolean }) => (
+        <div
+            data-exclude-test-projects={props.excludeTestProjects ? 'true' : 'false'}
+            data-testid='paid-work-periods-tab'
+        />
+    ),
     PendingTimesheetApprovalsTab: (props: { excludeTestProjects?: boolean }) => (
         <div
             data-exclude-test-projects={props.excludeTestProjects ? 'true' : 'false'}
@@ -217,6 +223,12 @@ jest.mock('../../../lib/components', () => ({
     ProjectBillingAccountExpiredNotice: () => <div>Billing Notice</div>,
     ProjectListTabs: () => <div>Project Tabs</div>,
     ProjectStatus: (props: { status: string }) => <div>{`Project Status: ${props.status}`}</div>,
+    WorkPeriodSummaryTab: (props: { excludeTestProjects?: boolean }) => (
+        <div
+            data-exclude-test-projects={props.excludeTestProjects ? 'true' : 'false'}
+            data-testid='work-period-summary-tab'
+        />
+    ),
 }))
 jest.mock('../../../lib/contexts', () => {
     const React = require('react') as typeof import('react')
@@ -934,7 +946,7 @@ describe('EngagementsListPage', () => {
                     }))
             })
 
-            fireEvent.click(screen.getByRole('tab', { name: 'Timesheets' }))
+            fireEvent.click(screen.getByRole('tab', { name: 'Work Periods' }))
             fireEvent.click(screen.getByRole('tab', { name: 'Approved Timesheets' }))
 
             expect(screen.getByTestId('approved-timesheets-tab')
@@ -942,31 +954,33 @@ describe('EngagementsListPage', () => {
                 .toBe('true')
         })
 
-        it('groups the timesheet tabs under a Timesheets tab', () => {
+        it('groups the timesheet tabs under a Work Periods tab', () => {
             renderPage('/engagements', '/engagements')
 
             expect(screen.getAllByRole('tab')
                 .map(tab => tab.textContent))
-                .toEqual(['Engagements', 'Assignments', 'Timesheets', 'Leads'])
+                .toEqual(['Engagements', 'Assignments', 'Work Periods', 'Leads'])
 
-            fireEvent.click(screen.getByRole('tab', { name: 'Timesheets' }))
+            fireEvent.click(screen.getByRole('tab', { name: 'Work Periods' }))
 
-            const timesheetTabs = screen.getByRole('tablist', { name: 'Timesheets' })
+            const timesheetTabs = screen.getByRole('tablist', { name: 'Work Periods' })
 
             expect(Array.from(timesheetTabs.querySelectorAll('[role="tab"]'))
                 .map(tab => tab.textContent))
                 .toEqual([
+                    'Summary',
                     'Pending Timesheet Submissions',
                     'Pending Timesheet Approvals',
                     'Approved Timesheets',
+                    'Paid Work Periods',
                 ])
-            expect(screen.getByRole('tab', { name: 'Timesheets' })
+            expect(screen.getByRole('tab', { name: 'Work Periods' })
                 .getAttribute('aria-selected'))
                 .toBe('true')
-            // An administrator opens on the first timesheet tab.
-            expect(screen.getByTestId('pending-timesheet-submissions-tab'))
+            // Opens on the first tab, the summary.
+            expect(screen.getByTestId('work-period-summary-tab'))
                 .toBeTruthy()
-            expect(screen.getByRole('heading', { name: 'Pending Timesheet Submissions' }))
+            expect(screen.getByRole('heading', { name: 'Work Period Summary' }))
                 .toBeTruthy()
 
             fireEvent.click(screen.getByRole('tab', { name: 'Pending Timesheet Approvals' }))
@@ -976,37 +990,48 @@ describe('EngagementsListPage', () => {
             expect(screen.getByRole('tab', { name: 'Pending Timesheet Approvals' })
                 .getAttribute('aria-selected'))
                 .toBe('true')
-            expect(screen.getByRole('tab', { name: 'Timesheets' })
+            expect(screen.getByRole('tab', { name: 'Work Periods' })
                 .getAttribute('aria-selected'))
                 .toBe('true')
+
+            fireEvent.click(screen.getByRole('tab', { name: 'Paid Work Periods' }))
+
+            expect(screen.getByTestId('paid-work-periods-tab'))
+                .toBeTruthy()
+            expect(screen.getByRole('heading', { name: 'Paid Work Periods' }))
+                .toBeTruthy()
         })
 
         it.each([
             ['pending-timesheet-submissions', 'pending-timesheet-submissions-tab'],
             ['pending-timesheet-approvals', 'pending-timesheet-approvals-tab'],
             ['approved-timesheets', 'approved-timesheets-tab'],
-            ['timesheets', 'pending-timesheet-submissions-tab'],
-        ])('opens ?tab=%s inside the Timesheets tab', (tab, testId) => {
+            ['paid-work-periods', 'paid-work-periods-tab'],
+            ['work-period-summary', 'work-period-summary-tab'],
+            // Links made while the tab was called Timesheets still open it.
+            ['timesheets', 'work-period-summary-tab'],
+            ['work-periods', 'work-period-summary-tab'],
+        ])('opens ?tab=%s inside the Work Periods tab', (tab, testId) => {
             renderPage(`/engagements?tab=${tab}`, '/engagements')
 
             expect(screen.getByTestId(testId))
                 .toBeTruthy()
-            expect(screen.getByRole('tab', { name: 'Timesheets' })
+            expect(screen.getByRole('tab', { name: 'Work Periods' })
                 .getAttribute('aria-selected'))
                 .toBe('true')
         })
 
-        it('shows non-administrators only the approved timesheets under Timesheets', () => {
+        it('hides the administrator-only tabs under Work Periods from everyone else', () => {
             renderPage('/engagements', '/engagements', talentManagerContextValue)
 
-            fireEvent.click(screen.getByRole('tab', { name: 'Timesheets' }))
+            fireEvent.click(screen.getByRole('tab', { name: 'Work Periods' }))
 
-            const timesheetTabs = screen.getByRole('tablist', { name: 'Timesheets' })
+            const timesheetTabs = screen.getByRole('tablist', { name: 'Work Periods' })
 
             expect(Array.from(timesheetTabs.querySelectorAll('[role="tab"]'))
                 .map(tab => tab.textContent))
-                .toEqual(['Approved Timesheets'])
-            expect(screen.getByTestId('approved-timesheets-tab'))
+                .toEqual(['Summary', 'Approved Timesheets', 'Paid Work Periods'])
+            expect(screen.getByTestId('work-period-summary-tab'))
                 .toBeTruthy()
         })
 
@@ -1018,7 +1043,7 @@ describe('EngagementsListPage', () => {
 
             expect(screen.queryByTestId(`${tab}-tab`))
                 .toBeNull()
-            expect(screen.queryByRole('tablist', { name: 'Timesheets' }))
+            expect(screen.queryByRole('tablist', { name: 'Work Periods' }))
                 .toBeNull()
             expect(screen.getByRole('tab', { name: 'Engagements' })
                 .getAttribute('aria-selected'))
