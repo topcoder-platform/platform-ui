@@ -7,6 +7,7 @@ import {
     formatCurrencyAmount,
     formatStandardHoursPerDay,
 } from '../../lib/utils/currency.utils'
+import { formatAssignmentDurationWeeks } from '../../lib/utils/assignment-duration.utils'
 import { formatDate } from '../../lib/utils/date.utils'
 
 import styles from './AssignmentOfferModal.module.scss'
@@ -31,14 +32,6 @@ const formatAssignmentDate = (value?: string): string => {
 
     const formatted = formatDate(value)
     return formatted === 'Date TBD' ? FALLBACK_LABEL : formatted
-}
-
-const formatDurationMonths = (value?: number): string => {
-    if (!value) {
-        return FALLBACK_LABEL
-    }
-
-    return `${value} month${value === 1 ? '' : 's'}`
 }
 
 const formatRemarks = (value?: string): string => {
@@ -71,9 +64,9 @@ const AssignmentOfferModal: FC<AssignmentOfferModalProps> = (
         () => formatAssignmentDate(assignment.startDate),
         [assignment.startDate],
     )
-    const durationMonthsLabel = useMemo(
-        () => formatDurationMonths(assignment.durationMonths),
-        [assignment.durationMonths],
+    const durationWeeksLabel = useMemo(
+        () => formatAssignmentDurationWeeks(assignment.durationWeeks, FALLBACK_LABEL),
+        [assignment.durationWeeks],
     )
     const ratePerHourLabel = useMemo(
         () => formatCurrencyAmount(assignment.ratePerHour, FALLBACK_LABEL),
@@ -128,7 +121,7 @@ const AssignmentOfferModal: FC<AssignmentOfferModalProps> = (
                         </div>
                         <div className={styles.metaItem}>
                             <span className={styles.metaLabel}>Duration (in months)</span>
-                            <span className={styles.metaValue}>{durationMonthsLabel}</span>
+                            <span className={styles.metaValue}>{durationWeeksLabel}</span>
                         </div>
                         <div className={styles.metaItem}>
                             <span className={styles.metaLabel}>Rate per hour</span>

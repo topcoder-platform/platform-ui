@@ -102,38 +102,37 @@ function getUtcDateOnlyTime(date: Date): number {
 
 /**
  * Calculates remaining whole days in an assignment engagement from billing
- * start date plus duration in months. Ended engagements return `0`.
+ * start date plus duration in weeks. Ended engagements return `0`.
  *
  * @param startDate billing start date.
- * @param durationMonths assignment duration in months.
+ * @param durationWeeks assignment duration in weeks (decimals allowed).
  * @param now optional "today" override for tests.
  * @returns non-negative remaining days, or `undefined` when inputs are incomplete.
  */
 export function getAssignmentDaysLeftInEngagement(
     startDate?: Date | string | null,
-    durationMonths?: number | string | null,
+    durationWeeks?: number | string | null,
     now: Date = new Date(),
 ): number | undefined {
-    if (!startDate || durationMonths === undefined || durationMonths === null || durationMonths === '') {
+    if (!startDate || durationWeeks === undefined || durationWeeks === null || durationWeeks === '') {
         return undefined
     }
 
     const parsedStartDate = startDate instanceof Date
         ? startDate
         : new Date(startDate)
-    const parsedDurationMonths = Number(durationMonths)
+    const parsedDurationWeeks = Number(durationWeeks)
 
     if (
         Number.isNaN(parsedStartDate.getTime())
-        || !Number.isFinite(parsedDurationMonths)
-        || parsedDurationMonths <= 0
-        || !Number.isInteger(parsedDurationMonths)
+        || !Number.isFinite(parsedDurationWeeks)
+        || parsedDurationWeeks <= 0
     ) {
         return undefined
     }
 
     const resolvedEndDate = new Date(parsedStartDate.getTime())
-    resolvedEndDate.setUTCMonth(resolvedEndDate.getUTCMonth() + parsedDurationMonths)
+    resolvedEndDate.setUTCDate(resolvedEndDate.getUTCDate() + Math.round(parsedDurationWeeks * 7))
 
     const daysLeft = Math.round(
         (getUtcDateOnlyTime(resolvedEndDate) - getUtcDateOnlyTime(now))
@@ -149,14 +148,14 @@ export function getAssignmentDaysLeftInEngagement(
  * Cancelled or closed engagements, and terminated assignments, show `N/A`.
  *
  * @param startDate billing start date.
- * @param durationMonths assignment duration in months.
+ * @param durationWeeks assignment duration in weeks.
  * @param engagementStatus optional engagement or assignment status.
  * @param now optional "today" override for tests.
  * @returns display string such as `16 days`, `N/A`, or `-` when unavailable.
  */
 export function formatAssignmentDaysLeftInEngagement(
     startDate?: Date | string | null,
-    durationMonths?: number | string | null,
+    durationWeeks?: number | string | null,
     engagementStatus?: string | null,
     now: Date = new Date(),
 ): string {
@@ -173,7 +172,7 @@ export function formatAssignmentDaysLeftInEngagement(
         return 'N/A'
     }
 
-    const daysLeft = getAssignmentDaysLeftInEngagement(startDate, durationMonths, now)
+    const daysLeft = getAssignmentDaysLeftInEngagement(startDate, durationWeeks, now)
 
     if (daysLeft === undefined) {
         return '-'

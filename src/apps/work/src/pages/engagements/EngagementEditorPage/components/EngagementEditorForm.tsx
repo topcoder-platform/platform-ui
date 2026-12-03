@@ -129,7 +129,7 @@ type EngagementAssignment = Engagement['assignments'][number]
 type SerializedAssignmentDetailsPayload = {
     agreementRate: string
     candidateWiproId?: string
-    durationMonths?: number
+    durationWeeks?: number
     memberHandle: string
     otherRemarks?: string
     paymentCycle?: string
@@ -242,8 +242,8 @@ function serializeAssignmentDetails(
                         ? String(detail.candidateWiproId)
                             .trim()
                         : undefined,
-                    durationMonths: detail.durationMonths
-                        ? Number(detail.durationMonths)
+                    durationWeeks: detail.durationWeeks
+                        ? Number(detail.durationWeeks)
                         : undefined,
                     memberHandle,
                     otherRemarks: detail.otherRemarks
@@ -287,8 +287,8 @@ function toAssignmentDetailsValue(assignment: EngagementAssignment): AssignmentD
         candidateWiproId: assignment.candidateWiproId
             ? String(assignment.candidateWiproId)
             : undefined,
-        durationMonths: assignment.durationMonths !== undefined && assignment.durationMonths !== null
-            ? String(assignment.durationMonths)
+        durationWeeks: assignment.durationWeeks !== undefined && assignment.durationWeeks !== null
+            ? String(assignment.durationWeeks)
             : '',
         memberHandle: String(assignment.memberHandle || ''),
         otherRemarks: assignment.otherRemarks

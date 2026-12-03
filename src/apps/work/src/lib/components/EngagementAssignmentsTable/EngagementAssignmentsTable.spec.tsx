@@ -150,7 +150,7 @@ describe('EngagementAssignmentsTable', () => {
         mockedFetchPayments.mockResolvedValue([])
     })
 
-    it('shows total hours and hours left instead of the assignment dates', async () => {
+    it('shows hours left from the total hours less the hours already paid', async () => {
         mockedFetchPayments.mockImplementation(async assignmentId => (assignmentId === 'a1'
             ? [
                 { details: [{ hoursWorked: '40', status: 'PAID' }] },
@@ -168,33 +168,86 @@ describe('EngagementAssignmentsTable', () => {
             buildRow('a3', 'third_member', 'ASSIGNED', 'React Reviewer', 'API Rollout'),
         ])
 
-        const headers = screen.getAllByRole('columnheader')
-            .map(header => header.textContent)
-        expect(headers)
-            .toEqual(expect.arrayContaining(['Total Hours', 'Hours Left']))
-        expect(headers)
-            .not.toEqual(expect.arrayContaining(['Start Date', 'End Date']))
-
         const cellsOf = (index: number): string[] => within(screen.getAllByRole('row')[index])
             .getAllByRole('cell')
             .map(cell => cell.textContent || '')
 
-        expect(cellsOf(1)[4])
-            .toBe('160')
-        expect(cellsOf(1)[5])
+        expect(cellsOf(1)[3])
             .toBe('Loading...')
 
         // Only the paid, not the cancelled, hours count; a failed lookup says so; no total means no figure.
-        await waitFor(() => expect(cellsOf(1)[5])
+        await waitFor(() => expect(cellsOf(1)[3])
             .toBe('120'))
-        expect(cellsOf(2)[5])
+        expect(cellsOf(2)[3])
             .toBe('Unavailable')
-        expect(cellsOf(3)[4])
-            .toBe('-')
-        expect(cellsOf(3)[5])
+        expect(cellsOf(3)[3])
             .toBe('-')
         expect(mockedFetchPayments.mock.calls.map(([assignmentId]) => assignmentId))
             .toEqual(['a1', 'a2'])
+    })
+
+    it('shows the assignment columns in order', () => {
+        renderTable()
+
+        expect(screen.getAllByRole('columnheader')
+            .map(header => header.textContent))
+            .toEqual([
+                'Assignee',
+                'Account',
+                'Status',
+                'Hours Left',
+                'End Date',
+                'Wipro ID End Date',
+                'Last Paid Date',
+                'Payment Cycle',
+                'Actions',
+            ])
+    })
+
+    it('works out the end date from the start date and duration in weeks', () => {
+        renderTable([
+            buildRow('a1', 'first_member', 'ASSIGNED', 'React Developer', 'Payment Testing', '', {
+                durationWeeks: 2,
+                endDate: '2027-06-30T00:00:00.000Z',
+                startDate: '2026-11-02T00:00:00.000Z',
+            }),
+            // Without a duration, the end date stored on the assignment.
+            buildRow('a2', 'second_member', 'ASSIGNED', 'Data Engineer', 'API Rollout', '', {
+                durationWeeks: undefined,
+                endDate: '2027-01-31T00:00:00.000Z',
+            }),
+        ])
+
+        const endDates = screen.getAllByRole('row')
+            .slice(1)
+            .map(row => within(row)
+                .getAllByRole('cell')[4].textContent)
+
+        expect(endDates)
+            .toEqual(['Nov 16, 2026', 'Jan 31, 2027'])
+    })
+
+    it('sorts by Wipro ID end date with assignments without one last', () => {
+        renderTable([
+            buildRow('a1', 'first_member', 'ASSIGNED', 'React Developer', 'Payment Testing', '', {
+                wiproIdEndDate: '2027-03-01T00:00:00.000Z',
+            }),
+            buildRow('a2', 'second_member', 'ASSIGNED', 'Data Engineer', 'API Rollout'),
+            buildRow('a3', 'third_member', 'ASSIGNED', 'React Reviewer', 'API Rollout', '', {
+                wiproIdEndDate: '2026-12-15T00:00:00.000Z',
+            }),
+        ])
+
+        fireEvent.click(screen.getByRole('button', { name: 'Wipro ID End Date' }))
+        expect(getMemberHandles())
+            .toEqual(['third_member', 'first_member', 'second_member'])
+        expect(within(screen.getAllByRole('row')[1])
+            .getAllByRole('cell')[5].textContent)
+            .toBe('Dec 15, 2026')
+
+        fireEvent.click(screen.getByRole('button', { name: /Wipro ID End Date/ }))
+        expect(getMemberHandles())
+            .toEqual(['first_member', 'third_member', 'second_member'])
     })
 
     it('shows only assigned assignments by default', () => {
@@ -236,12 +289,16 @@ describe('EngagementAssignmentsTable', () => {
         expect(within(firstRow)
             .queryByRole('link', { name: 'Payment Testing' }))
             .toBeNull()
+        // The engagement title column is gone; the engagement opens from Actions.
         expect(within(firstRow)
-            .getByRole('link', { name: 'React Developer' })
+            .queryByText('React Developer'))
+            .toBeNull()
+        expect(within(firstRow)
+            .getByRole('link', { name: 'Engagement' })
             .getAttribute('href'))
             .toBe('/work/projects/p-a1/engagements/eng-a1/view')
         expect(within(firstRow)
-            .getByRole('link', { name: 'Manage' })
+            .getByRole('link', { name: 'Assignment' })
             .getAttribute('href'))
             .toBe('/work/projects/p-a1/engagements/eng-a1/assignments')
         expect(within(firstRow)

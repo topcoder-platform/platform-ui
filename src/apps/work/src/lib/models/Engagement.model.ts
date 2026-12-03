@@ -32,7 +32,8 @@ export type AssignmentSource =
 export interface Assignment {
     agreementRate: string
     candidateWiproId?: string
-    durationMonths?: number | string
+    /** Assignment duration in weeks (up to 2 decimals). */
+    durationWeeks?: number | string
     endDate: string
     engagementId: number | string
     id: number | string

@@ -7,6 +7,7 @@ import {
     EngagementWorkload,
 } from '../models'
 
+import { resolveAssignmentDurationWeeks } from './assignment-duration.utils'
 import { calculateAssignmentRatePerWeek } from './assignment-rates.utils'
 
 const STATUS_TO_API: Record<string, string> = {
@@ -452,7 +453,8 @@ function normalizeAssignment(
             assignment.candidateWiproId
             ?? assignment.candidate_wipro_id,
         ) || undefined,
-        durationMonths: toOptionalNumberishValue(
+        durationWeeks: resolveAssignmentDurationWeeks(
+            assignment.durationWeeks ?? assignment.duration_weeks,
             assignment.durationMonths ?? assignment.duration_months,
         ),
         endDate: toIsoString(

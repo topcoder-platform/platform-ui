@@ -145,6 +145,7 @@ jest.mock('../../../lib/services', () => ({
 }))
 
 jest.mock('../../../lib/utils', () => ({
+    ...jest.requireActual('../../../lib/utils/assignment-duration.utils'),
     calculateAssignmentRatePerWeek: (ratePerHour?: string, standardHoursPerWeek?: string) => {
         const rate = Number(ratePerHour || 0)
         const hours = Number(standardHoursPerWeek || 0)
@@ -172,13 +173,6 @@ jest.mock('../../../lib/utils', () => ({
     serializeTentativeAssignmentDate: (value: Date) => value.toISOString(),
     showErrorToast: jest.fn(),
     showSuccessToast: jest.fn(),
-    toPositiveInteger: (value: string) => {
-        const parsed = Number.parseInt(value, 10)
-
-        return Number.isFinite(parsed) && parsed > 0
-            ? parsed
-            : undefined
-    },
     toPositiveNumber: (value: string) => {
         const parsed = Number(value)
 
@@ -201,7 +195,7 @@ jest.mock('../../../lib/utils/payment.utils', () => ({
 
 const assignment: Assignment = {
     agreementRate: '411.00',
-    durationMonths: 6,
+    durationWeeks: 26,
     endDate: '2026-10-05T00:00:00.000Z',
     engagementId: 'engagement-1',
     id: 'assignment-1',
@@ -626,8 +620,8 @@ describe('EditAssignmentModal', () => {
         )
 
         await waitFor(() => {
-            expect((screen.getByLabelText('Duration (in months)') as HTMLInputElement).value)
-                .toBe('6')
+            expect((screen.getByLabelText('Duration (Weeks)') as HTMLInputElement).value)
+                .toBe('26')
             expect((screen.getByLabelText('Rate per hour *') as HTMLInputElement).value)
                 .toBe('13.70')
             expect((screen.getByLabelText('Standard hours per week *') as HTMLInputElement).value)
