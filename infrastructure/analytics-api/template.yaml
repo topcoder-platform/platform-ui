@@ -176,7 +176,7 @@ Resources:
   AnalyticsPrewarmRule:
     Type: AWS::Events::Rule
     Properties:
-      Description: Prepares default analytics results every four hours; interactive requests refresh independently.
+      Description: Prepares analytics filter options every four hours.
       ScheduleExpression: cron(0 0/4 * * ? *)
       State: ENABLED
       Targets:
@@ -184,10 +184,26 @@ Resources:
           Id: analytics-filter-options
           Input: !Sub >-
             {"routeKey":"GET /v1/analytics/filters","queryStringParameters":{"async":"true"},"requestContext":{"requestId":"scheduled-filter-prewarm","authorizer":{"jwt":{"claims":{"${HumanRoleClaim}":["analytics"]}}}}}
+
+  CampaignPrewarmRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Prepares the default campaign report every four hours.
+      ScheduleExpression: cron(5 0/4 * * ? *)
+      State: ENABLED
+      Targets:
         - Arn: !GetAtt AnalyticsFunction.Arn
           Id: analytics-default-campaign
           Input: !Sub >-
             {"routeKey":"GET /v1/analytics/campaign","queryStringParameters":{"async":"true"},"requestContext":{"requestId":"scheduled-campaign-prewarm","authorizer":{"jwt":{"claims":{"${HumanRoleClaim}":["analytics"]}}}}}
+
+  RoutePrewarmRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Prepares the default opportunities route report every four hours.
+      ScheduleExpression: cron(10 0/4 * * ? *)
+      State: ENABLED
+      Targets:
         - Arn: !GetAtt AnalyticsFunction.Arn
           Id: analytics-default-opportunities-route
           Input: !Sub >-
@@ -200,6 +216,22 @@ Resources:
       FunctionName: !Ref AnalyticsFunction
       Principal: events.amazonaws.com
       SourceArn: !GetAtt AnalyticsPrewarmRule.Arn
+
+  CampaignPrewarmInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AnalyticsFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt CampaignPrewarmRule.Arn
+
+  RoutePrewarmInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref AnalyticsFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt RoutePrewarmRule.Arn
 
   AnalyticsApiAccessLogGroup:
     Type: AWS::Logs::LogGroup
@@ -399,13 +431,77 @@ Resources:
       RouteKey: GET /v1/analytics/spacetech
       Target: !Sub 'integrations/${SharedAnalyticsIntegration}'
 
+  PreflightLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-preflight'
+      RetentionInDays: 30
+
+  PreflightRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: write-preflight-logs
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !GetAtt PreflightLogGroup.Arn
+
+  PreflightFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-preflight'
+      Description: Returns an empty response for the public analytics OPTIONS route.
+      Role: !GetAtt PreflightRole.Arn
+      Runtime: python3.12
+      Architectures:
+        - arm64
+      Handler: index.handler
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              # The shared CloudFront response headers policy supplies CORS headers.
+              return {
+                  "statusCode": 204,
+                  "headers": {"Cache-Control": "no-store", "Vary": "Origin"},
+                  "body": "",
+              }
+
+  SharedPreflightIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref SharedApiId
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt PreflightFunction.Arn
+      PayloadFormatVersion: '2.0'
+
+  SharedPreflightInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref PreflightFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${SharedApiId}/*/OPTIONS/v1/analytics/*'
+
   SharedPreflightRoute:
     Type: AWS::ApiGatewayV2::Route
+    DependsOn: SharedPreflightInvokePermission
     Properties:
       ApiId: !Ref SharedApiId
       AuthorizationType: NONE
       RouteKey: OPTIONS /v1/analytics/{proxy+}
-      Target: !Sub 'integrations/${SharedAnalyticsIntegration}'
+      Target: !Sub 'integrations/${SharedPreflightIntegration}'
 
   SharedAnalyticsInvokePermission:
     Type: AWS::Lambda::Permission
@@ -413,7 +509,7 @@ Resources:
       Action: lambda:InvokeFunction
       FunctionName: !Ref AnalyticsFunction
       Principal: apigateway.amazonaws.com
-      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${SharedApiId}/*/*/v1/analytics/*'
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${SharedApiId}/*/GET/v1/analytics/*'
 
   AnalyticsApiDomain:
     Type: AWS::ApiGatewayV2::DomainName

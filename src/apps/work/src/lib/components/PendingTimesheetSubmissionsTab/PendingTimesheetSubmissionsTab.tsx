@@ -24,6 +24,7 @@ import {
 } from '../../models'
 import { sendPendingSubmissionReminders } from '../../services'
 import { formatApprovedTimesheetWorkPeriod } from '../../utils/approved-timesheet.utils'
+import { formatDate } from '../../utils/date.utils'
 import {
     formatApprovers,
     getPreviousWorkWeek,
@@ -39,7 +40,7 @@ import { ConfirmationModal } from '../ConfirmationModal'
 import { ErrorMessage } from '../ErrorMessage'
 import { LoadingSpinner } from '../LoadingSpinner'
 import { Pagination } from '../Pagination'
-import { TimesheetEngagementLink } from '../TimesheetEngagementLink'
+import { TimesheetEngagementLink, TimesheetWorkPeriodLink } from '../TimesheetEngagementLink'
 
 import styles from './PendingTimesheetSubmissionsTab.module.scss'
 
@@ -56,6 +57,7 @@ const columnLabels = [
     'Assignee',
     'Work Period',
     'Approver',
+    'Reminder Sent Date',
 ]
 
 function getPeriodError(fromDate?: Date, toDate?: Date): string | undefined {
@@ -278,16 +280,24 @@ export const PendingTimesheetSubmissionsTab: FC<PendingTimesheetSubmissionsTabPr
                 </td>
                 <td className={styles.engagementTitle}>
                     <TimesheetEngagementLink
-                        assignmentId={row.assignmentId}
                         engagementId={row.engagementId}
                         engagementTitle={row.engagementTitle}
+                        projectId={row.projectId}
                     />
                 </td>
                 <td className={styles.memberHandle}>{row.assigneeHandle || '-'}</td>
-                <td className={styles.noWrap}>{formatApprovedTimesheetWorkPeriod(row)}</td>
+                <td className={styles.noWrap}>
+                    <TimesheetWorkPeriodLink
+                        assignmentId={row.assignmentId}
+                        engagementId={row.engagementId}
+                        workPeriod={formatApprovedTimesheetWorkPeriod(row)}
+                    />
+                </td>
                 <td className={row.approvers.length ? undefined : styles.noApprover}>
                     {formatApprovers(row.approvers)}
                 </td>
+                {/* Blank until a reminder has been sent. */}
+                <td className={styles.noWrap}>{row.reminderSentAt ? formatDate(row.reminderSentAt) : ''}</td>
             </tr>
         ))
     }

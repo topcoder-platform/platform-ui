@@ -6,7 +6,6 @@ import {
     ReactNode,
     useCallback,
     useEffect,
-    useMemo,
     useState,
 } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -68,7 +67,7 @@ import {
 
 import styles from './EngagementLeadsTab.module.scss'
 
-type LeadSortField = 'createdAt' | 'preferredStartDate'
+type LeadSortField = 'createdAt'
 
 interface LeadColumnDefinition {
     compact?: boolean
@@ -77,31 +76,23 @@ interface LeadColumnDefinition {
     sortable?: boolean
 }
 
-function getColumns(leadType: EngagementLeadType): LeadColumnDefinition[] {
-    return [
-        { label: 'Lead ID' },
-        { label: 'Account' },
-        { label: 'SPOC' },
-        { label: 'SMU' },
-        ...(leadType === EngagementLeadType.WIPRO_CONSUMPTION
-            ? [{ label: 'Role Title' }]
-            : []),
-        { compact: true, label: 'No. of Resources' },
-        {
-            fieldName: 'preferredStartDate',
-            label: 'Expected Start Date',
-            sortable: true,
-        },
-        { compact: true, label: 'Expected Duration' },
-        { label: 'Status' },
-        {
-            fieldName: 'createdAt',
-            label: 'Created Date',
-            sortable: true,
-        },
-        { label: 'Actions' },
-    ]
-}
+const COLUMNS: ReadonlyArray<LeadColumnDefinition> = [
+    { label: 'Role Title' },
+    { label: 'Account' },
+    { label: 'SPOC' },
+    { label: 'SMU' },
+    { compact: true, label: 'No. of Resources' },
+    { compact: true, label: 'Expected Duration' },
+    { label: 'Maximum Cost' },
+    { label: 'Last Updated on' },
+    { label: 'Status' },
+    {
+        fieldName: 'createdAt',
+        label: 'Created Date',
+        sortable: true,
+    },
+    { label: 'Actions' },
+]
 
 function getColumnHeaderContent(column: LeadColumnDefinition): ReactNode {
     if (column.label === 'No. of Resources') {
@@ -170,9 +161,7 @@ interface EngagementLeadsTabProps {
 
 export const EngagementLeadsTab: FC<EngagementLeadsTabProps> = (props: EngagementLeadsTabProps) => {
     const leadType: EngagementLeadType = props.leadType
-    const isWiproConsumption = leadType === EngagementLeadType.WIPRO_CONSUMPTION
     const navigate = useNavigate()
-    const columns = useMemo(() => getColumns(leadType), [leadType])
 
     const [leads, setLeads] = useState<EngagementLead[]>([])
     const [loading, setLoading] = useState<boolean>(true)
@@ -369,7 +358,7 @@ export const EngagementLeadsTab: FC<EngagementLeadsTabProps> = (props: Engagemen
                         <table className={styles.table}>
                             <thead>
                                 <tr>
-                                    {columns.map(column => (
+                                    {COLUMNS.map(column => (
                                         <th
                                             key={column.label}
                                             className={column.compact ? styles.compactColumn : undefined}
@@ -401,24 +390,22 @@ export const EngagementLeadsTab: FC<EngagementLeadsTabProps> = (props: Engagemen
                                 {leads.map(lead => (
                                     <tr key={lead.id}>
                                         <td>
+                                            {/* Wipro Direct leads have no role title, so they link by id. */}
                                             <Link
                                                 className={styles.link}
                                                 to={getLeadDetailUrl(lead.id)}
                                             >
-                                                {lead.id}
+                                                {lead.roleTitle || lead.id}
                                             </Link>
                                         </td>
                                         <td>{lead.accountName}</td>
                                         <td>{lead.workEmail}</td>
                                         <td>{lead.smu}</td>
-                                        {isWiproConsumption && <td>{lead.roleTitle || '—'}</td>}
                                         <td className={styles.compactCell}>{lead.resourcesRequired}</td>
-                                        <td>
-                                            {lead.preferredStartDate
-                                                ? formatLeadDate(lead.preferredStartDate)
-                                                : '—'}
-                                        </td>
                                         <td className={styles.compactCell}>{lead.engagementDuration}</td>
+                                        <td>{lead.maximumCost || '—'}</td>
+                                        {/* Moves on a status change or a new note, not on calculator use. */}
+                                        <td>{formatLeadDate(lead.updatedAt)}</td>
                                         <td>
                                             <span
                                                 className={classNames(

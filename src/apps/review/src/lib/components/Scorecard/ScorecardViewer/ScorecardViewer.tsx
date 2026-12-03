@@ -272,7 +272,7 @@ const ScorecardViewerContent: FC<ScorecardViewerProps> = props => {
                 <div className={styles.conclusion}>
                     <strong>Conclusion</strong>
                     <p>
-                        {(totalScore > (props.scorecard.minimumPassingScore ?? 0)) && 'Congratulations!'}
+                        {(totalScore > (props.scorecard.minimumPassingScore ?? 0)) && 'Congratulations! '}
                         You earned a score of
                         {' '}
                         <strong>
@@ -285,9 +285,11 @@ const ScorecardViewerContent: FC<ScorecardViewerProps> = props => {
                             {(props.scorecard as Scorecard).maxScore?.toFixed(2)}
                         </strong>
                         .
+                        {' '}
                         {(totalScore > (props.scorecard.minimumPassingScore ?? 0))
                             ? 'You did a good job on passing the scorecard criteria.'
                             : 'You did not pass the scorecard criteria.'}
+                        {' '}
                         Please check the below sections to see if there is any place for improvement.
                     </p>
                 </div>

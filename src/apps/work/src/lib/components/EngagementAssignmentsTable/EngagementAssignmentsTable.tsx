@@ -6,6 +6,7 @@ import {
     MouseEvent,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from 'react'
 import { Link } from 'react-router-dom'
@@ -28,6 +29,12 @@ import {
     getAssignmentPaymentCycle,
     normalizeAssignmentStatus,
 } from '../../utils'
+import { fetchAssignmentPaymentSplits } from '../../services/payments.service'
+import {
+    calculateAssignmentHoursLeft,
+    getAssignmentTotalHours,
+    sumProcessedPaymentHours,
+} from '../../utils/payment.utils'
 import { Pagination } from '../Pagination'
 
 import styles from './EngagementAssignmentsTable.module.scss'
@@ -71,7 +78,7 @@ const STATUS_OPTIONS: SelectOption[] = [
 
 const DEFAULT_STATUS = 'ASSIGNED'
 
-type SortField = 'endDate' | 'lastPaidAt' | 'paymentCycle' | 'startDate'
+type SortField = 'lastPaidAt' | 'paymentCycle'
 
 type SortOrder = 'asc' | 'desc'
 
@@ -85,8 +92,8 @@ const columns: ColumnDefinition[] = [
     { label: 'Customer Name' },
     { label: 'Engagement Title' },
     { label: 'Status' },
-    { label: 'Start Date', sortField: 'startDate' },
-    { label: 'End Date', sortField: 'endDate' },
+    { label: 'Total Hours' },
+    { label: 'Hours Left' },
     { label: 'Last Paid Date', sortField: 'lastPaidAt' },
     { label: 'Payment Cycle', sortField: 'paymentCycle' },
     { label: 'Actions' },
@@ -174,12 +181,49 @@ function sortRows(
     })
 }
 
+/**
+ * Hours processed for payment per assignment id, from the finance API. `null` marks a failed lookup,
+ * so the cell can say so instead of showing a wrong number; a missing key is still loading.
+ */
+type ProcessedHoursById = Record<string, number | null>
+
+function formatTotalHours(assignment: Assignment): string {
+    const totalHours = getAssignmentTotalHours(assignment)
+
+    return totalHours === undefined ? '-' : String(totalHours)
+}
+
+/** Same figure as the engagement's Assignees page: total hours minus hours already paid. */
+function formatHoursLeft(assignment: Assignment, processedHoursById: ProcessedHoursById): string {
+    if (getAssignmentTotalHours(assignment) === undefined) {
+        return '-'
+    }
+
+    const processedHours = processedHoursById[String(assignment.id)]
+
+    if (processedHours === undefined) {
+        return 'Loading...'
+    }
+
+    if (processedHours === null) {
+        return 'Unavailable'
+    }
+
+    const hoursLeft = calculateAssignmentHoursLeft(assignment, processedHours)
+
+    return hoursLeft === undefined ? '-' : String(hoursLeft)
+}
+
 function matchesText(value: string, filter: string): boolean {
     return !filter || value.toLowerCase()
         .includes(filter)
 }
 
-function renderRow(row: EngagementAssignmentRow, backUrl: string): JSX.Element {
+function renderRow(
+    row: EngagementAssignmentRow,
+    backUrl: string,
+    processedHoursById: ProcessedHoursById,
+): JSX.Element {
     const { assignment, customerName, engagement, projectId, projectName }: EngagementAssignmentRow = row
     const status = String(assignment.status || '')
     const assignmentsRoute = projectId && engagement.id
@@ -207,8 +251,8 @@ function renderRow(row: EngagementAssignmentRow, backUrl: string): JSX.Element {
                     {normalizeAssignmentStatus(status) || '-'}
                 </span>
             </td>
-            <td>{formatDate(assignment.startDate)}</td>
-            <td>{formatDate(assignment.endDate)}</td>
+            <td>{formatTotalHours(assignment)}</td>
+            <td>{formatHoursLeft(assignment, processedHoursById)}</td>
             <td>{formatDate(assignment.lastPaidAt)}</td>
             <td>{formatPaymentCycle(assignment)}</td>
             <td>
@@ -298,6 +342,49 @@ export const EngagementAssignmentsTable: FC<EngagementAssignmentsTableProps> = (
 
         return filteredRows.slice(start, start + perPage)
     }, [filteredRows, page, perPage])
+
+    // Hours left needs each assignment's paid hours from finance, so they are only fetched for the
+    // rows on screen that have total hours, once each, and kept for when the user pages back.
+    const [processedHoursById, setProcessedHoursById] = useState<ProcessedHoursById>({})
+    const requestedIdsRef = useRef<Set<string>>(new Set())
+    const mountedRef = useRef<boolean>(true)
+
+    useEffect(() => {
+        mountedRef.current = true
+
+        return () => {
+            mountedRef.current = false
+        }
+    }, [])
+
+    useEffect(() => {
+        const assignmentIds = paginatedRows
+            .map(row => row.assignment)
+            .filter(assignment => getAssignmentTotalHours(assignment) !== undefined)
+            .map(assignment => String(assignment.id))
+            .filter(assignmentId => !requestedIdsRef.current.has(assignmentId))
+
+        if (!assignmentIds.length) {
+            return
+        }
+
+        assignmentIds.forEach(assignmentId => requestedIdsRef.current.add(assignmentId))
+
+        Promise.all(assignmentIds.map(async assignmentId => {
+            try {
+                const payments = await fetchAssignmentPaymentSplits(assignmentId)
+                return [assignmentId, sumProcessedPaymentHours(payments)] as const
+            } catch {
+                // eslint-disable-next-line unicorn/no-null
+                return [assignmentId, null] as const
+            }
+        }))
+            .then(entries => {
+                if (mountedRef.current) {
+                    setProcessedHoursById(current => ({ ...current, ...Object.fromEntries(entries) }))
+                }
+            })
+    }, [paginatedRows])
 
     useEffect(() => {
         const totalPages = Math.max(1, Math.ceil(filteredRows.length / perPage))
@@ -419,7 +506,7 @@ export const EngagementAssignmentsTable: FC<EngagementAssignmentsTableProps> = (
                     </thead>
                     <tbody>
                         {paginatedRows.length
-                            ? paginatedRows.map(row => renderRow(row, props.backUrl))
+                            ? paginatedRows.map(row => renderRow(row, props.backUrl, processedHoursById))
                             : (
                                 <tr>
                                     <td colSpan={columns.length} className={styles.emptyRow}>

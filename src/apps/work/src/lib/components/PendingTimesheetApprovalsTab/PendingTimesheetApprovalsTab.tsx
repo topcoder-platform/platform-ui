@@ -1,6 +1,7 @@
 /* eslint-disable react/jsx-no-bind */
 
 import {
+    ChangeEvent,
     FC,
     FocusEvent,
     useCallback,
@@ -21,7 +22,7 @@ import {
     PendingApprovalReminderResult,
     PendingApprovalTimesheetRow,
 } from '../../models'
-import { sendPendingApprovalReminders } from '../../services'
+import { returnPendingApprovalTimesheet, sendPendingApprovalReminders } from '../../services'
 import { formatApprovedTimesheetWorkPeriod } from '../../utils/approved-timesheet.utils'
 import { formatDate } from '../../utils/date.utils'
 import {
@@ -38,18 +39,25 @@ import { ConfirmationModal } from '../ConfirmationModal'
 import { ErrorMessage } from '../ErrorMessage'
 import { LoadingSpinner } from '../LoadingSpinner'
 import { Pagination } from '../Pagination'
-import { TimesheetEngagementLink } from '../TimesheetEngagementLink'
+import { TimesheetEngagementLink, TimesheetWorkPeriodLink } from '../TimesheetEngagementLink'
 
 import styles from './PendingTimesheetApprovalsTab.module.scss'
 
 const FILTER_DEBOUNCE_MS = 300
+/** The API's limit on the corrections sent back to the member. */
+const RETURN_REASON_MAX_LENGTH = 1000
+const RETURN_DESCRIPTION = 'You are about to return the following timesheets for correction. '
+    + 'Please provide the required corrections and confirm the action. Each member will receive an email notification.'
+
+const SUBMITTED_DATE_COLUMN = 'Submitted Date'
 
 const columnLabels = [
     'Engagement Name',
     'Assignee',
     'Work Period',
-    'Submitted Date',
+    SUBMITTED_DATE_COLUMN,
     'Approver',
+    'Reminder Sent Date',
 ]
 
 /**
@@ -114,10 +122,15 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
     const [toDate, setToDate] = useState<Date | undefined>()
     const [page, setPage] = useState<number>(1)
     const [perPage, setPerPage] = useState<number>(TIMESHEETS_PAGE_SIZE)
+    // Oldest submission first, so what has waited longest is on top; the header flips it.
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
     // Keyed by row id and kept across pages and filters, so a selection can span engagements.
     const [selectedRows, setSelectedRows] = useState<Record<string, PendingApprovalTimesheetRow>>({})
     const [isConfirmOpen, setIsConfirmOpen] = useState<boolean>(false)
     const [isSending, setIsSending] = useState<boolean>(false)
+    const [isReturnOpen, setIsReturnOpen] = useState<boolean>(false)
+    const [isReturning, setIsReturning] = useState<boolean>(false)
+    const [returnReason, setReturnReason] = useState<string>('')
 
     const fromDateFilter = fromDate ? toWorkDateString(fromDate) : undefined
     const toDateFilter = toDate ? toWorkDateString(toDate) : undefined
@@ -133,7 +146,7 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
 
     useEffect(() => {
         setPage(1)
-    }, [engagementFilter, excludeTestProjects, fromDateFilter, toDateFilter])
+    }, [engagementFilter, excludeTestProjects, fromDateFilter, sortOrder, toDateFilter])
 
     // An inverted range is shown as an error and never sent.
     const pendingResult = useFetchPendingApprovalTimesheets(
@@ -143,6 +156,7 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
             fromDate: fromDateFilter,
             page,
             perPage,
+            sortOrder,
             toDate: toDateFilter,
         },
         !isRangeInverted,
@@ -225,6 +239,58 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
         }
     }, [pendingResult, selectedAssignmentIds])
 
+    /**
+     * Returns each selected submission on its own, so one that a manager approved meanwhile does not
+     * stop the rest. The ones that could not be returned stay selected, with the reason on screen.
+     */
+    const handleReturnConfirm = useCallback(async (): Promise<void> => {
+        const reason = returnReason.trim()
+
+        if (!selected.length || !reason) {
+            return
+        }
+
+        setIsReturning(true)
+
+        try {
+            const results = await Promise.allSettled(
+                selected.map(row => returnPendingApprovalTimesheet(row, reason)),
+            )
+            const failed = selected.filter((_row, index) => results[index].status === 'rejected')
+            const returnedCount = selected.length - failed.length
+
+            if (returnedCount) {
+                showSuccessToast(`Returned ${pluralize(returnedCount, 'timesheet', 'timesheets')} for corrections`)
+            }
+
+            if (failed.length) {
+                const firstError = results.find(
+                    (result): result is PromiseRejectedResult => result.status === 'rejected',
+                )?.reason
+                showErrorToast(
+                    `Could not return ${failed.map(row => `${row.assigneeHandle} `
+                        + `(${formatApprovedTimesheetWorkPeriod(row)})`)
+                        .join(', ')}: ${firstError instanceof Error ? firstError.message : 'unknown error'}`,
+                )
+            }
+
+            setSelectedRows(Object.fromEntries(failed.map(row => [row.id, row])))
+
+            if (!failed.length) {
+                setIsReturnOpen(false)
+                setReturnReason('')
+            }
+        } finally {
+            setIsReturning(false)
+            pendingResult.mutate()
+                .catch(() => undefined)
+        }
+    }, [pendingResult, returnReason, selected])
+
+    function handleReturnReasonChange(event: ChangeEvent<HTMLTextAreaElement>): void {
+        setReturnReason(event.target.value)
+    }
+
     function handleEngagementChange(event: FocusEvent<HTMLInputElement>): void {
         setEngagementInput(event.target.value)
     }
@@ -260,17 +326,25 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
                 </td>
                 <td className={styles.engagementTitle}>
                     <TimesheetEngagementLink
-                        assignmentId={row.assignmentId}
                         engagementId={row.engagementId}
                         engagementTitle={row.engagementTitle}
+                        projectId={row.projectId}
                     />
                 </td>
                 <td className={styles.memberHandle}>{row.assigneeHandle || '-'}</td>
-                <td className={styles.noWrap}>{formatApprovedTimesheetWorkPeriod(row)}</td>
+                <td className={styles.noWrap}>
+                    <TimesheetWorkPeriodLink
+                        assignmentId={row.assignmentId}
+                        engagementId={row.engagementId}
+                        workPeriod={formatApprovedTimesheetWorkPeriod(row)}
+                    />
+                </td>
                 <td className={styles.noWrap}>{formatDate(row.submittedAt)}</td>
                 <td className={row.approvers.length ? undefined : styles.noApprover}>
                     {formatApprovers(row.approvers)}
                 </td>
+                {/* Blank until a reminder has been sent. */}
+                <td className={styles.noWrap}>{row.reminderSentAt ? formatDate(row.reminderSentAt) : ''}</td>
             </tr>
         ))
     }
@@ -310,7 +384,31 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
                                     type='checkbox'
                                 />
                             </th>
-                            {columnLabels.map(label => <th key={label}>{label}</th>)}
+                            {columnLabels.map(label => (
+                                <th
+                                    aria-sort={label === SUBMITTED_DATE_COLUMN
+                                        ? (sortOrder === 'asc' ? 'ascending' : 'descending')
+                                        : undefined}
+                                    key={label}
+                                >
+                                    {label === SUBMITTED_DATE_COLUMN
+                                        ? (
+                                            <button
+                                                className={styles.sortButton}
+                                                onClick={() => setSortOrder(
+                                                    current => (current === 'asc' ? 'desc' : 'asc'),
+                                                )}
+                                                title={sortOrder === 'asc'
+                                                    ? 'Oldest first. Click for newest first.'
+                                                    : 'Newest first. Click for oldest first.'}
+                                                type='button'
+                                            >
+                                                {`${label} ${sortOrder === 'asc' ? '\u2191' : '\u2193'}`}
+                                            </button>
+                                        )
+                                        : label}
+                                </th>
+                            ))}
                         </tr>
                     </thead>
                     <tbody>
@@ -379,13 +477,22 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
                         )
                         : undefined}
                 </span>
-                <Button
-                    label='Send Reminder'
-                    primary
-                    size='md'
-                    disabled={!selected.length || isSending}
-                    onClick={() => setIsConfirmOpen(true)}
-                />
+                <div className={styles.toolbarActions}>
+                    <Button
+                        label='Return for Corrections'
+                        secondary
+                        size='md'
+                        disabled={!selected.length || isReturning}
+                        onClick={() => setIsReturnOpen(true)}
+                    />
+                    <Button
+                        label='Send Reminder'
+                        primary
+                        size='md'
+                        disabled={!selected.length || isSending}
+                        onClick={() => setIsConfirmOpen(true)}
+                    />
+                </div>
             </div>
 
             {renderTable()}
@@ -428,6 +535,47 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
                         }}
                         title='Send Approval Reminders'
                     />
+                )
+                : undefined}
+
+            {isReturnOpen
+                ? (
+                    <ConfirmationModal
+                        confirmDisabled={isReturning || !returnReason.trim()}
+                        confirmText={isReturning ? 'Returning...' : 'Return for Corrections'}
+                        message={RETURN_DESCRIPTION}
+                        onCancel={() => {
+                            if (!isReturning) {
+                                setIsReturnOpen(false)
+                            }
+                        }}
+                        onConfirm={() => {
+                            handleReturnConfirm()
+                                .catch(() => undefined)
+                        }}
+                        title='Return for Corrections'
+                    >
+                        <ul aria-label='Timesheets to return' className={styles.returnList}>
+                            {selected.map(row => (
+                                <li key={row.id}>
+                                    {`${row.engagementTitle} - ${row.assigneeHandle} - `
+                                        + `${formatApprovedTimesheetWorkPeriod(row)} - `
+                                        + `${pluralize(row.hours, 'hour', 'hours')}`}
+                                </li>
+                            ))}
+                        </ul>
+                        <label className={styles.returnReasonLabel}>
+                            Corrections required
+                            <textarea
+                                className={styles.returnReason}
+                                disabled={isReturning}
+                                maxLength={RETURN_REASON_MAX_LENGTH}
+                                onChange={handleReturnReasonChange}
+                                placeholder='Tell the member what to correct'
+                                value={returnReason}
+                            />
+                        </label>
+                    </ConfirmationModal>
                 )
                 : undefined}
         </div>

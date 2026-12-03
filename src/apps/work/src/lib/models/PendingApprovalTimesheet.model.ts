@@ -12,6 +12,8 @@ export interface PendingApprovalTimesheetApprover {
 export interface PendingApprovalTimesheetRow {
     /** The engagement's current managers; empty when none is assigned. */
     approvers: PendingApprovalTimesheetApprover[]
+    /** When the managers were last reminded about this submission; null when they have not been. */
+    reminderSentAt?: string | null
     assigneeHandle: string
     assigneeId: string
     assignmentId: string
@@ -36,6 +38,8 @@ export interface PendingApprovalTimesheetQuery {
     fromDate?: string
     page?: number
     perPage?: number
+    /** By submitted date: oldest first (`asc`, the API's default) or newest first. */
+    sortOrder?: 'asc' | 'desc'
     /** YYYY-MM-DD */
     toDate?: string
 }

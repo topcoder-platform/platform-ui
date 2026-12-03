@@ -41,6 +41,9 @@ jest.mock('~/libs/ui', () => ({
 }), {
     virtual: true,
 })
+jest.mock('../../../config/routes.config', () => ({
+    rootRoute: '/work',
+}))
 jest.mock('../../constants', () => ({
     ENGAGEMENTS_APP_URL: 'https://engagements.test',
     TIMESHEETS_PAGE_SIZE: 50,
@@ -132,16 +135,22 @@ describe('ApprovedTimesheetsTab', () => {
             .toHaveBeenCalledWith(expect.objectContaining({ page: 1, perPage: 50 }))
     })
 
-    it('links the engagement name to the assignee approved timesheet in a new tab', () => {
+    it('links the engagement name to the engagement and the work period to the timesheet, in new tabs', () => {
         render(<ApprovedTimesheetsTab />)
 
-        const link = screen.getByRole('link', { name: 'Senior Frontend Engineer' })
+        const engagementLink = screen.getByRole('link', { name: 'Senior Frontend Engineer' })
+        const [, periodLink] = Array.from(engagementLink.closest('tr')
+            ?.querySelectorAll('a') ?? [])
 
-        expect(link.getAttribute('href'))
-            .toBe('https://engagements.test/eng1/timesheets/asg1?status=APPROVED')
-        expect(link.getAttribute('target'))
+        expect(engagementLink.getAttribute('href'))
+            .toBe('/work/projects/100/engagements/eng1/view')
+        expect(engagementLink.getAttribute('target'))
             .toBe('_blank')
-        expect(link.getAttribute('rel'))
+        expect(periodLink.getAttribute('href'))
+            .toBe('https://engagements.test/eng1/timesheets/asg1?status=APPROVED')
+        expect(periodLink.getAttribute('target'))
+            .toBe('_blank')
+        expect(periodLink.getAttribute('rel'))
             .toBe('noreferrer noopener')
     })
 

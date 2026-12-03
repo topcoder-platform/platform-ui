@@ -1,5 +1,6 @@
 /* eslint-disable import/no-extraneous-dependencies, ordered-imports/ordered-imports, react/jsx-no-bind */
 import {
+    act,
     fireEvent,
     render,
     screen,
@@ -10,6 +11,7 @@ import { EngagementLeadStatusGroup, EngagementLeadType } from '../../models/Enga
 import {
     DEFAULT_FILTERS,
     EngagementLeadsFilter,
+    LEAD_FILTER_DEBOUNCE_MS,
 } from './EngagementLeadsFilter'
 
 jest.mock('../../constants', () => ({
@@ -59,11 +61,11 @@ function renderFilter(onFiltersChange: jest.Mock): void {
 }
 
 describe('EngagementLeadsFilter', () => {
-    it('shows new and under review leads by default', () => {
+    it('shows new, under review and partially fulfilled leads by default', () => {
         renderFilter(jest.fn())
 
         expect(screen.getByTestId('engagement-leads-status-value').textContent)
-            .toBe('New,Under Review')
+            .toBe('New,Under Review,Partially Fulfilled')
     })
 
     it('applies the selected status groups', () => {
@@ -99,9 +101,57 @@ describe('EngagementLeadsFilter', () => {
 
         expect(onFiltersChange)
             .toHaveBeenCalledWith(expect.objectContaining({
-                statusGroups: [EngagementLeadStatusGroup.NEW, EngagementLeadStatusGroup.UNDER_REVIEW],
+                statusGroups: [
+                    EngagementLeadStatusGroup.NEW,
+                    EngagementLeadStatusGroup.UNDER_REVIEW,
+                    EngagementLeadStatusGroup.PARTIALLY_FULFILLED,
+                ],
             }))
         expect(screen.getByTestId('engagement-leads-status-value').textContent)
-            .toBe('New,Under Review')
+            .toBe('New,Under Review,Partially Fulfilled')
+    })
+
+    describe('without Apply Filters', () => {
+        beforeEach(() => {
+            jest.useFakeTimers()
+        })
+
+        afterEach(() => {
+            jest.useRealTimers()
+        })
+
+        it('applies the account and role title searches once typing pauses', () => {
+            const onFiltersChange = jest.fn()
+            renderFilter(onFiltersChange)
+            onFiltersChange.mockClear()
+
+            fireEvent.change(screen.getByPlaceholderText('Search account name'), { target: { value: ' Acme ' } })
+            fireEvent.change(screen.getByPlaceholderText('Search role title'), { target: { value: 'Java' } })
+
+            act(() => {
+                jest.advanceTimersByTime(LEAD_FILTER_DEBOUNCE_MS - 1)
+            })
+            expect(onFiltersChange)
+                .not.toHaveBeenCalled()
+
+            act(() => {
+                jest.advanceTimersByTime(1)
+            })
+            expect(onFiltersChange)
+                .toHaveBeenCalledWith({ accountName: 'Acme', roleTitle: 'Java' })
+            // What was typed stays as typed.
+            expect(screen.getByPlaceholderText('Search account name'))
+                .toHaveProperty('value', ' Acme ')
+        })
+
+        it('applies the SMU as soon as it is picked', () => {
+            const onFiltersChange = jest.fn()
+            renderFilter(onFiltersChange)
+
+            fireEvent.change(screen.getByRole('combobox'), { target: { value: 'AMR1' } })
+
+            expect(onFiltersChange)
+                .toHaveBeenCalledWith({ smu: 'AMR1' })
+        })
     })
 })
