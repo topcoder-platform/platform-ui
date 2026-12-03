@@ -18,6 +18,7 @@ import {
     formatCurrencyAmount,
     formatStandardHoursPerDay,
 } from '../../lib/utils/currency.utils'
+import { formatAssignmentDurationWeeks } from '../../lib/utils/assignment-duration.utils'
 import { formatDate } from '../../lib/utils/date.utils'
 import { formatLocation } from '../../lib/utils/api.utils'
 import { truncateText } from '../../lib/utils/application.utils'
@@ -123,14 +124,6 @@ const formatAssignmentDate = (value?: string): string => {
     return formatted === 'Date TBD' ? FALLBACK_VALUE_LABEL : formatted
 }
 
-const formatDurationMonths = (value?: number): string => {
-    if (!value) {
-        return FALLBACK_VALUE_LABEL
-    }
-
-    return `${value} month${value === 1 ? '' : 's'}`
-}
-
 const AssignmentCard: FC<AssignmentCardProps> = (props: AssignmentCardProps) => {
     const engagement = props.engagement
     const assignment = props.assignment
@@ -174,9 +167,9 @@ const AssignmentCard: FC<AssignmentCardProps> = (props: AssignmentCardProps) => 
         () => formatAssignmentDate(assignment?.startDate),
         [assignment?.startDate],
     )
-    const durationMonthsLabel = useMemo(
-        () => formatDurationMonths(assignment?.durationMonths),
-        [assignment?.durationMonths],
+    const durationWeeksLabel = useMemo(
+        () => formatAssignmentDurationWeeks(assignment?.durationWeeks, FALLBACK_VALUE_LABEL),
+        [assignment?.durationWeeks],
     )
     const standardHoursPerDayLabel = useMemo(
         () => formatStandardHoursPerDay(assignment?.standardHoursPerDay, FALLBACK_VALUE_LABEL),
@@ -184,7 +177,7 @@ const AssignmentCard: FC<AssignmentCardProps> = (props: AssignmentCardProps) => 
     )
     const assignmentDetails = useMemo<AssignmentDetail[]>(() => [
         { label: 'Billing start', value: startDateLabel },
-        { label: 'Duration', value: durationMonthsLabel },
+        { label: 'Duration', value: durationWeeksLabel },
         { label: 'Timezone', value: timeZoneLabel },
         { label: 'Location', value: locationLabel },
         { label: 'Rate / hr', value: ratePerHourLabel },
@@ -192,7 +185,7 @@ const AssignmentCard: FC<AssignmentCardProps> = (props: AssignmentCardProps) => 
         { label: 'Payment cycle', value: assignment?.paymentCycle ?? FALLBACK_VALUE_LABEL },
     ], [
         assignment?.paymentCycle,
-        durationMonthsLabel,
+        durationWeeksLabel,
         locationLabel,
         ratePerHourLabel,
         standardHoursPerDayLabel,

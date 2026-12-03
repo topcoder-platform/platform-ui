@@ -11,6 +11,7 @@ import {
 import { getPaginatedAsync, postAsyncWithBlobHandling } from '~/libs/core/lib/xhr/xhr-functions/xhr.functions'
 import { fetchChallenge } from '~/apps/work/src/lib/services/challenges.service'
 
+import { resolveAssignmentDurationWeeks } from '../util/assignmentDuration'
 import { WalletDetails } from '../models/WalletDetails'
 import {
     PaymentEngagementDetails,
@@ -52,7 +53,9 @@ export interface ChallengePaymentSummary {
 
 interface EngagementAssignmentContextResponse {
     assignmentId: string
+    /** Legacy assignment duration in months, returned by older API versions. */
     durationMonths?: number | null
+    durationWeeks?: number | string | null
     engagementId: string
     engagementTitle: string
     otherRemarks?: string | null
@@ -66,7 +69,9 @@ interface EngagementAssignmentContextResponse {
 }
 
 interface EngagementAssignmentResponse {
+    /** Legacy assignment duration in months, returned by older API versions. */
     durationMonths?: number | string | null
+    durationWeeks?: number | string | null
     id: number | string
     memberHandle?: string | null
     memberId?: number | string | null
@@ -76,6 +81,15 @@ interface EngagementAssignmentResponse {
     standardHoursPerDay?: number | string | null
     standardHoursPerWeek?: number | string | null
     startDate?: string | null
+}
+
+type FinanceEngagementDetailsResponse = PaymentEngagementDetails & {
+    /** Legacy assignment duration in months, returned by older finance API versions. */
+    durationMonths?: number | null
+}
+
+type FinanceWinningPaymentDetailsResponse = Omit<WinningPaymentDetails, 'engagementDetails'> & {
+    engagementDetails?: FinanceEngagementDetailsResponse
 }
 
 interface EngagementResponse {
@@ -150,7 +164,7 @@ function mergeEngagementDetails(
         ...primary,
         assignmentId: primary?.assignmentId ?? fallback?.assignmentId,
         billingStartDate: primary?.billingStartDate ?? fallback?.billingStartDate,
-        durationMonths: primary?.durationMonths ?? fallback?.durationMonths,
+        durationWeeks: primary?.durationWeeks ?? fallback?.durationWeeks,
         engagementId: primary?.engagementId ?? fallback?.engagementId,
         engagementTitle: primary?.engagementTitle ?? fallback?.engagementTitle,
         otherRemarks: primary?.otherRemarks ?? fallback?.otherRemarks,
@@ -178,7 +192,7 @@ function mapAssignmentContextToEngagementDetails(
     return {
         assignmentId: normalizeOptionalString(context.assignmentId),
         billingStartDate: normalizeOptionalString(context.startDate),
-        durationMonths: normalizeOptionalNumber(context.durationMonths),
+        durationWeeks: resolveAssignmentDurationWeeks(context.durationWeeks, context.durationMonths),
         engagementId: normalizeOptionalString(context.engagementId),
         engagementTitle: normalizeOptionalString(context.engagementTitle),
         otherRemarks: normalizeOptionalString(context.otherRemarks),
@@ -277,7 +291,10 @@ function buildEngagementDetailsFromEngagement(
     return {
         assignmentId: normalizeOptionalString(assignment?.id) || normalizeOptionalString(winning.assignmentId),
         billingStartDate: normalizeOptionalString(assignment?.startDate),
-        durationMonths: normalizeOptionalNumber(assignment?.durationMonths),
+        durationWeeks: resolveAssignmentDurationWeeks(
+            assignment?.durationWeeks,
+            assignment?.durationMonths,
+        ),
         engagementId,
         engagementTitle: normalizeOptionalString(engagement.title),
         otherRemarks: normalizeOptionalString(assignment?.otherRemarks),
@@ -475,10 +492,32 @@ async function enrichTaskDescription(
     }
 }
 
+/**
+ * Normalizes finance-provided engagement details so the assignment duration is in weeks.
+ *
+ * @param details engagement details returned by tc-finance-api.
+ * @returns details with `durationWeeks` resolved and the legacy `durationMonths` dropped.
+ * @remarks tc-finance-api returned `durationMonths` before assignment durations moved to weeks.
+ */
+function normalizeFinanceEngagementDetails(
+    details?: FinanceEngagementDetailsResponse,
+): PaymentEngagementDetails | undefined {
+    if (!details) {
+        return undefined
+    }
+
+    const { durationMonths, ...rest }: FinanceEngagementDetailsResponse = details
+    const durationWeeks = resolveAssignmentDurationWeeks(details.durationWeeks, durationMonths)
+
+    return durationWeeks === undefined
+        ? rest
+        : { ...rest, durationWeeks }
+}
+
 export async function fetchWinningPaymentDetails(
     winning: Winning,
 ): Promise<WinningPaymentDetails> {
-    const response = await xhrGetAsync<ApiResponse<WinningPaymentDetails>>(
+    const response = await xhrGetAsync<ApiResponse<FinanceWinningPaymentDetailsResponse>>(
         `${baseUrl}/admin/winnings/${winning.id}/payment-details`,
     )
 
@@ -486,7 +525,13 @@ export async function fetchWinningPaymentDetails(
         throw new Error('Error fetching payment details')
     }
 
-    const paymentDetails = response.data || {}
+    const rawPaymentDetails = response.data || {}
+    const paymentDetails: WinningPaymentDetails = rawPaymentDetails.engagementDetails
+        ? {
+            ...rawPaymentDetails,
+            engagementDetails: normalizeFinanceEngagementDetails(rawPaymentDetails.engagementDetails),
+        }
+        : rawPaymentDetails
 
     if (winning.type.toLowerCase() !== 'engagement payment') {
         if (winning.type.toLowerCase() === 'task payment') {

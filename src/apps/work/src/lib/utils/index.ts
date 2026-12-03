@@ -1,5 +1,6 @@
 export * from './async.utils'
 export * from './assignment-dates.utils'
+export * from './assignment-duration.utils'
 export * from './assignment-rates.utils'
 export * from './auth.utils'
 export * from './challenge-editor.utils'

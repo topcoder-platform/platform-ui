@@ -207,7 +207,7 @@ export async function updateApplicationStatus(
 export interface AssignmentApprovalDetails {
     agreementRate: string
     candidateWiproId?: string
-    durationMonths: number
+    durationWeeks: number
     otherRemarks?: string
     paymentCycle?: string
     ratePerHour: string

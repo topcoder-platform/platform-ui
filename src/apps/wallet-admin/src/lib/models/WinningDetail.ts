@@ -46,7 +46,8 @@ export interface PaymentEngagementDetails {
     projectName?: string
     engagementTitle?: string
     billingStartDate?: string
-    durationMonths?: number
+    /** Assignment duration in weeks (up to 2 decimals). */
+    durationWeeks?: number
     paymentCycle?: string
     ratePerHour?: string
     standardHoursPerDay?: number

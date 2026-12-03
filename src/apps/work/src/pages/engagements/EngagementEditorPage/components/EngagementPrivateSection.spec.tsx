@@ -97,6 +97,9 @@ jest.mock('../../../../lib/components/form', () => {
 
 jest.mock('../../../../lib/utils', () => ({
     formatAssignmentCurrency: (value?: string): string => (value ? `$${value}` : ''),
+    formatAssignmentDurationWeeks: jest.requireActual(
+        '../../../../lib/utils/assignment-duration.utils',
+    ).formatAssignmentDurationWeeks,
     getAssignmentPaymentCycle: (): string => 'Weekly',
     getAssignmentStandardHoursPerDay: (detail: { standardHoursPerDay?: string }): string => (
         detail.standardHoursPerDay || ''
@@ -126,7 +129,7 @@ interface TestFormValues {
     assignedMemberHandles: string[]
     assignmentDetails: Array<{
         agreementRate: string
-        durationMonths: string
+        durationWeeks: string
         memberHandle: string
         otherRemarks?: string
         ratePerHour: string
@@ -140,7 +143,7 @@ interface TestFormValues {
 
 const defaultAssignmentDetails = {
     agreementRate: '800',
-    durationMonths: '3',
+    durationWeeks: '12.4',
     memberHandle: 'assigned_member',
     otherRemarks: 'active notes',
     ratePerHour: '20',
@@ -219,6 +222,18 @@ describe('EngagementPrivateSection', () => {
 
         expect(screen.getByText('Total Hours:').parentElement?.textContent)
             .toBe(`Total Hours: ${shown},`)
+    })
+
+    it('shows the assignment duration in weeks in the assignment details summary', () => {
+        renderPrivateSection({
+            assignedMemberHandles: ['assigned_member'],
+            assignmentDetails: [defaultAssignmentDetails],
+            isPrivate: true,
+            requiredMemberCount: 1,
+        })
+
+        expect(screen.getByText('Duration:').parentElement?.textContent)
+            .toBe('Duration: 12.4 weeks,')
     })
 
     it('reports the assignment dialog state so the editor can pause autosave', () => {

@@ -11,6 +11,7 @@ import {
     FlexiMemberWorkLinks,
     getFlexiMemberHistory,
 } from '../../../../lib'
+import { formatFlexiDuration } from '../../../../lib/utils/flexi-duration.utils'
 import styles from '../../FlexiTalentPage/FlexiTalentPage.module.scss'
 
 type HistoryState = 'loading' | 'empty' | 'error' | 'ready'
@@ -110,23 +111,10 @@ function formatHistoryTiming(row: FlexiMemberHistoryItem): string {
  * Formats backend duration fields for history cards.
  *
  * @param row History row returned by the member history endpoint.
- * @returns Duration label, computed month/week label, or fallback text.
+ * @returns Duration in weeks, backend duration label, or fallback text.
  */
 function formatDuration(row: FlexiMemberHistoryItem): string {
-    if (row.durationLabel) {
-        return row.durationLabel
-    }
-
-    const durationParts = [
-        row.durationMonths ? `${row.durationMonths} mo` : '',
-        row.durationWeeks ? `${row.durationWeeks} wk` : '',
-    ].filter(Boolean)
-
-    if (durationParts.length > 0) {
-        return durationParts.join(' ')
-    }
-
-    return 'Not set'
+    return formatFlexiDuration(row) || 'Not set'
 }
 
 /**

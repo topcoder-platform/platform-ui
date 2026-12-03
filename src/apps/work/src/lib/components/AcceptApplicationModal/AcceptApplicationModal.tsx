@@ -20,10 +20,11 @@ import {
     Application,
 } from '../../models'
 import {
+    ASSIGNMENT_DURATION_WEEKS_MAX_DECIMAL_PLACES,
     calculateAssignmentRatePerWeek,
+    calculateAssignmentTotalHours,
     sanitizePositiveNumericInput,
     serializeTentativeAssignmentDate,
-    toPositiveInteger,
     toPositiveNumber,
     toPositiveNumberWithMaxDecimalPlaces,
 } from '../../utils'
@@ -36,7 +37,7 @@ import styles from './AcceptApplicationModal.module.scss'
 export interface AcceptApplicationFormData {
     agreementRate: string
     candidateWiproId?: string
-    durationMonths: number
+    durationWeeks: number
     otherRemarks?: string
     paymentCycle: string
     ratePerHour: string
@@ -57,7 +58,7 @@ interface AcceptApplicationModalProps {
 }
 
 interface ValidationErrors {
-    durationMonths?: string
+    durationWeeks?: string
     paymentCycle?: string
     ratePerHour?: string
     startDate?: string
@@ -69,7 +70,7 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
     props: AcceptApplicationModalProps,
 ) => {
     const [candidateWiproId, setCandidateWiproId] = useState<string>('')
-    const [durationMonths, setDurationMonths] = useState<string>('')
+    const [durationWeeks, setDurationWeeks] = useState<string>('')
     const [errors, setErrors] = useState<ValidationErrors>({})
     const [otherRemarks, setOtherRemarks] = useState<string>('')
     const [paymentCycle, setPaymentCycle] = useState<string>('WEEKLY')
@@ -100,7 +101,7 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
 
     const resetState = useCallback((): void => {
         setCandidateWiproId('')
-        setDurationMonths('')
+        setDurationWeeks('')
         setErrors({})
         setOtherRemarks('')
         setPaymentCycle('WEEKLY')
@@ -112,6 +113,30 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
         setWiproIdEndDate(undefined)
     }, [])
 
+    /**
+     * Prefills total hours (weeks x 5 x standard hours per day) whenever duration or
+     * standard hours change. A manually edited total is kept until one of them changes again.
+     */
+    const prefillTotalHours = useCallback((
+        nextDurationWeeks: string,
+        nextStandardHoursPerDay: string,
+    ): void => {
+        const calculatedTotalHours = calculateAssignmentTotalHours(
+            nextDurationWeeks,
+            nextStandardHoursPerDay,
+        )
+
+        if (calculatedTotalHours === undefined) {
+            return
+        }
+
+        setTotalHours(String(calculatedTotalHours))
+        setErrors(previous => ({
+            ...previous,
+            totalHours: undefined,
+        }))
+    }, [])
+
     const handleCancel = useCallback((): void => {
         resetState()
         props.onCancel()
@@ -119,7 +144,10 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
 
     const handleConfirm = useCallback(async (): Promise<void> => {
         const nextErrors: ValidationErrors = {}
-        const parsedDurationMonths = toPositiveInteger(durationMonths)
+        const parsedDurationWeeks = toPositiveNumberWithMaxDecimalPlaces(
+            durationWeeks,
+            ASSIGNMENT_DURATION_WEEKS_MAX_DECIMAL_PLACES,
+        )
         const parsedRatePerHour = toPositiveNumber(ratePerHour)
         const parsedStandardHoursPerDay = toPositiveNumberWithMaxDecimalPlaces(
             standardHoursPerDay,
@@ -141,8 +169,8 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
             nextErrors.totalHours = 'Total hours must be a positive number with up to 2 decimal places.'
         }
 
-        if (parsedDurationMonths === undefined) {
-            nextErrors.durationMonths = 'Duration must be a positive whole number.'
+        if (parsedDurationWeeks === undefined) {
+            nextErrors.durationWeeks = 'Duration must be a positive number of weeks with up to 2 decimal places.'
         }
 
         if (parsedRatePerHour === undefined) {
@@ -165,7 +193,7 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
 
         if (
             !startDate
-            || parsedDurationMonths === undefined
+            || parsedDurationWeeks === undefined
             || parsedRatePerHour === undefined
             || parsedStandardHoursPerDay === undefined
         ) {
@@ -175,7 +203,7 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
         await props.onConfirm({
             agreementRate,
             candidateWiproId: candidateWiproId.trim() || undefined,
-            durationMonths: parsedDurationMonths,
+            durationWeeks: parsedDurationWeeks,
             otherRemarks: otherRemarks.trim() || undefined,
             paymentCycle: normalizedPaymentCycle,
             ratePerHour: parsedRatePerHour.toString(),
@@ -193,7 +221,7 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
     }, [
         agreementRate,
         candidateWiproId,
-        durationMonths,
+        durationWeeks,
         otherRemarks,
         paymentCycle,
         props,
@@ -257,26 +285,32 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
                 </div>
 
                 <div className={styles.fieldRow}>
-                    <label className={styles.label} htmlFor='accept-application-duration-months'>
-                        Duration (in months) *
+                    <label className={styles.label} htmlFor='accept-application-duration-weeks'>
+                        Duration (Weeks) *
                     </label>
                     <input
-                        id='accept-application-duration-months'
+                        id='accept-application-duration-weeks'
                         className={styles.input}
                         inputMode='decimal'
                         onChange={event => {
-                            setDurationMonths(sanitizePositiveNumericInput(event.target.value))
+                            const nextDurationWeeks = sanitizePositiveNumericInput(
+                                event.target.value,
+                                ASSIGNMENT_DURATION_WEEKS_MAX_DECIMAL_PLACES,
+                            )
+
+                            setDurationWeeks(nextDurationWeeks)
+                            prefillTotalHours(nextDurationWeeks, standardHoursPerDay)
                             setErrors(previous => ({
                                 ...previous,
-                                durationMonths: undefined,
+                                durationWeeks: undefined,
                             }))
                         }}
                         pattern='[0-9.]*'
                         type='text'
-                        value={durationMonths}
+                        value={durationWeeks}
                     />
-                    {errors.durationMonths
-                        ? <p className={styles.error}>{errors.durationMonths}</p>
+                    {errors.durationWeeks
+                        ? <p className={styles.error}>{errors.durationWeeks}</p>
                         : undefined}
                 </div>
 
@@ -313,9 +347,13 @@ const AcceptApplicationModal: FC<AcceptApplicationModalProps> = (
                         className={styles.input}
                         inputMode='decimal'
                         onChange={event => {
-                            setStandardHoursPerDay(
-                                sanitizePositiveNumericInput(event.target.value, 2),
+                            const nextStandardHoursPerDay = sanitizePositiveNumericInput(
+                                event.target.value,
+                                2,
                             )
+
+                            setStandardHoursPerDay(nextStandardHoursPerDay)
+                            prefillTotalHours(durationWeeks, nextStandardHoursPerDay)
                             setErrors(previous => ({
                                 ...previous,
                                 standardHoursPerDay: undefined,

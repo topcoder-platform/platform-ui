@@ -21,11 +21,12 @@ import {
     ASSIGNMENT_SOURCE_LABELS,
 } from '../../../../lib/constants'
 import {
+    ASSIGNMENT_DURATION_WEEKS_MAX_DECIMAL_PLACES,
     calculateAssignmentRatePerWeek,
+    calculateAssignmentTotalHours,
     deserializeTentativeAssignmentDate,
     sanitizePositiveNumericInput,
     serializeTentativeAssignmentDate,
-    toPositiveInteger,
     toPositiveNumber,
     toPositiveNumberWithMaxDecimalPlaces,
 } from '../../../../lib/utils'
@@ -35,7 +36,7 @@ import styles from './AssignmentDetailsModal.module.scss'
 export interface AssignmentDetailsFormValue {
     agreementRate: string
     candidateWiproId?: string
-    durationMonths: string
+    durationWeeks: string
     memberHandle: string
     otherRemarks?: string
     paymentCycle: string
@@ -57,7 +58,7 @@ interface AssignmentDetailsModalProps {
 }
 
 interface ValidationErrors {
-    durationMonths?: string
+    durationWeeks?: string
     paymentCycle?: string
     ratePerHour?: string
     startDate?: string
@@ -71,7 +72,7 @@ export const AssignmentDetailsModal: FC<AssignmentDetailsModalProps> = (
     const [candidateWiproId, setCandidateWiproId] = useState<string>(
         props.initialValue?.candidateWiproId || '',
     )
-    const [durationMonths, setDurationMonths] = useState<string>(props.initialValue?.durationMonths || '')
+    const [durationWeeks, setDurationWeeks] = useState<string>(props.initialValue?.durationWeeks || '')
     const [errors, setErrors] = useState<ValidationErrors>({})
     const [otherRemarks, setOtherRemarks] = useState<string>(props.initialValue?.otherRemarks || '')
     const [paymentCycle, setPaymentCycle] = useState<string>(props.initialValue?.paymentCycle || 'WEEKLY')
@@ -110,7 +111,7 @@ export const AssignmentDetailsModal: FC<AssignmentDetailsModalProps> = (
         }
 
         setCandidateWiproId(props.initialValue?.candidateWiproId || '')
-        setDurationMonths(props.initialValue?.durationMonths || '')
+        setDurationWeeks(props.initialValue?.durationWeeks || '')
         setPaymentCycle(props.initialValue?.paymentCycle || 'WEEKLY')
         setRatePerHour(props.initialValue?.ratePerHour || '')
         setSource(props.initialValue?.source || '')
@@ -122,9 +123,36 @@ export const AssignmentDetailsModal: FC<AssignmentDetailsModalProps> = (
         setErrors({})
     }, [props.initialValue, props.open])
 
+    /**
+     * Prefills total hours (weeks x 5 x standard hours per day) whenever duration or
+     * standard hours change. A manually edited total is kept until one of them changes again.
+     */
+    const prefillTotalHours = useCallback((
+        nextDurationWeeks: string,
+        nextStandardHoursPerDay: string,
+    ): void => {
+        const calculatedTotalHours = calculateAssignmentTotalHours(
+            nextDurationWeeks,
+            nextStandardHoursPerDay,
+        )
+
+        if (calculatedTotalHours === undefined) {
+            return
+        }
+
+        setTotalHours(String(calculatedTotalHours))
+        setErrors(previous => ({
+            ...previous,
+            totalHours: undefined,
+        }))
+    }, [])
+
     const handleSave = useCallback((): void => {
         const nextErrors: ValidationErrors = {}
-        const parsedDurationMonths = toPositiveInteger(durationMonths)
+        const parsedDurationWeeks = toPositiveNumberWithMaxDecimalPlaces(
+            durationWeeks,
+            ASSIGNMENT_DURATION_WEEKS_MAX_DECIMAL_PLACES,
+        )
         const parsedRatePerHour = toPositiveNumber(ratePerHour)
         const parsedStandardHoursPerDay = toPositiveNumberWithMaxDecimalPlaces(
             standardHoursPerDay,
@@ -146,8 +174,8 @@ export const AssignmentDetailsModal: FC<AssignmentDetailsModalProps> = (
             nextErrors.totalHours = 'Total hours must be a positive number with up to 2 decimal places.'
         }
 
-        if (parsedDurationMonths === undefined) {
-            nextErrors.durationMonths = 'Duration must be a positive whole number.'
+        if (parsedDurationWeeks === undefined) {
+            nextErrors.durationWeeks = 'Duration must be a positive number of weeks with up to 2 decimal places.'
         }
 
         if (parsedRatePerHour === undefined) {
@@ -170,7 +198,7 @@ export const AssignmentDetailsModal: FC<AssignmentDetailsModalProps> = (
 
         if (
             !startDate
-            || parsedDurationMonths === undefined
+            || parsedDurationWeeks === undefined
             || parsedRatePerHour === undefined
             || parsedStandardHoursPerDay === undefined
         ) {
@@ -180,7 +208,7 @@ export const AssignmentDetailsModal: FC<AssignmentDetailsModalProps> = (
         props.onSave({
             agreementRate,
             candidateWiproId: candidateWiproId.trim() || undefined,
-            durationMonths: String(parsedDurationMonths),
+            durationWeeks: String(parsedDurationWeeks),
             memberHandle: props.memberHandle || '',
             otherRemarks: otherRemarks.trim() || undefined,
             paymentCycle: normalizedPaymentCycle,
@@ -197,7 +225,7 @@ export const AssignmentDetailsModal: FC<AssignmentDetailsModalProps> = (
     }, [
         agreementRate,
         candidateWiproId,
-        durationMonths,
+        durationWeeks,
         otherRemarks,
         paymentCycle,
         props,
@@ -257,26 +285,32 @@ export const AssignmentDetailsModal: FC<AssignmentDetailsModalProps> = (
                 </div>
 
                 <div className={styles.fieldRow}>
-                    <label className={styles.label} htmlFor='assignment-duration-months'>
-                        Duration (in months) *
+                    <label className={styles.label} htmlFor='assignment-duration-weeks'>
+                        Duration (Weeks) *
                     </label>
                     <input
-                        id='assignment-duration-months'
+                        id='assignment-duration-weeks'
                         className={styles.input}
                         inputMode='decimal'
                         onChange={event => {
-                            setDurationMonths(sanitizePositiveNumericInput(event.target.value))
+                            const nextDurationWeeks = sanitizePositiveNumericInput(
+                                event.target.value,
+                                ASSIGNMENT_DURATION_WEEKS_MAX_DECIMAL_PLACES,
+                            )
+
+                            setDurationWeeks(nextDurationWeeks)
+                            prefillTotalHours(nextDurationWeeks, standardHoursPerDay)
                             setErrors(previous => ({
                                 ...previous,
-                                durationMonths: undefined,
+                                durationWeeks: undefined,
                             }))
                         }}
                         pattern='[0-9.]*'
                         type='text'
-                        value={durationMonths}
+                        value={durationWeeks}
                     />
-                    {errors.durationMonths
-                        ? <p className={styles.error}>{errors.durationMonths}</p>
+                    {errors.durationWeeks
+                        ? <p className={styles.error}>{errors.durationWeeks}</p>
                         : undefined}
                 </div>
 
@@ -313,9 +347,13 @@ export const AssignmentDetailsModal: FC<AssignmentDetailsModalProps> = (
                         className={styles.input}
                         inputMode='decimal'
                         onChange={event => {
-                            setStandardHoursPerDay(
-                                sanitizePositiveNumericInput(event.target.value, 2),
+                            const nextStandardHoursPerDay = sanitizePositiveNumericInput(
+                                event.target.value,
+                                2,
                             )
+
+                            setStandardHoursPerDay(nextStandardHoursPerDay)
+                            prefillTotalHours(durationWeeks, nextStandardHoursPerDay)
                             setErrors(previous => ({
                                 ...previous,
                                 standardHoursPerDay: undefined,

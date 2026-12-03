@@ -29,6 +29,7 @@ import {
     getAssignmentPaymentCycle,
     normalizeAssignmentStatus,
 } from '../../utils'
+import { resolveAssignmentDurationWeeks } from '../../utils/assignment-duration.utils'
 import { fetchAssignmentPaymentSplits } from '../../services/payments.service'
 import {
     calculateAssignmentHoursLeft,
@@ -187,22 +188,23 @@ function sortRows(
  */
 type ProcessedHoursById = Record<string, number | null>
 
+const DAY_IN_MS = 24 * 60 * 60 * 1000
+
 /**
- * When the assignment ends: its start date plus its duration in whole months. Without both, the end
- * date stored on the assignment, if any.
+ * When the assignment ends: its start date plus its duration in weeks. Without both, the end date
+ * stored on the assignment, if any.
  */
 function getAssignmentEndDate(assignment: Assignment): string | undefined {
     const startTime = assignment.startDate ? new Date(assignment.startDate)
         .getTime() : Number.NaN
-    const durationMonths = assignment.durationMonths === undefined || assignment.durationMonths === ''
-        ? Number.NaN
-        : Number(assignment.durationMonths)
+    const durationWeeks = resolveAssignmentDurationWeeks(
+        assignment.durationWeeks,
+        (assignment as Assignment & { durationMonths?: unknown }).durationMonths,
+    )
 
-    if (!Number.isNaN(startTime) && Number.isInteger(durationMonths) && durationMonths > 0) {
-        const endDate = new Date(startTime)
-        endDate.setUTCMonth(endDate.getUTCMonth() + durationMonths)
-
-        return endDate.toISOString()
+    if (!Number.isNaN(startTime) && durationWeeks !== undefined) {
+        return new Date(startTime + Math.round(durationWeeks * 7) * DAY_IN_MS)
+            .toISOString()
     }
 
     return assignment.endDate || undefined
