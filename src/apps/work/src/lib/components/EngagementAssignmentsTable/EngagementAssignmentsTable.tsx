@@ -78,7 +78,7 @@ const STATUS_OPTIONS: SelectOption[] = [
 
 const DEFAULT_STATUS = 'ASSIGNED'
 
-type SortField = 'lastPaidAt' | 'paymentCycle'
+type SortField = 'lastPaidAt' | 'paymentCycle' | 'wiproIdEndDate'
 
 type SortOrder = 'asc' | 'desc'
 
@@ -88,12 +88,12 @@ interface ColumnDefinition {
 }
 
 const columns: ColumnDefinition[] = [
-    { label: 'Member' },
-    { label: 'Customer Name' },
-    { label: 'Engagement Title' },
+    { label: 'Assignee' },
+    { label: 'Account' },
     { label: 'Status' },
-    { label: 'Total Hours' },
     { label: 'Hours Left' },
+    { label: 'End Date' },
+    { label: 'Wipro ID End Date', sortField: 'wiproIdEndDate' },
     { label: 'Last Paid Date', sortField: 'lastPaidAt' },
     { label: 'Payment Cycle', sortField: 'paymentCycle' },
     { label: 'Actions' },
@@ -187,10 +187,25 @@ function sortRows(
  */
 type ProcessedHoursById = Record<string, number | null>
 
-function formatTotalHours(assignment: Assignment): string {
-    const totalHours = getAssignmentTotalHours(assignment)
+/**
+ * When the assignment ends: its start date plus its duration in whole months. Without both, the end
+ * date stored on the assignment, if any.
+ */
+function getAssignmentEndDate(assignment: Assignment): string | undefined {
+    const startTime = assignment.startDate ? new Date(assignment.startDate)
+        .getTime() : Number.NaN
+    const durationMonths = assignment.durationMonths === undefined || assignment.durationMonths === ''
+        ? Number.NaN
+        : Number(assignment.durationMonths)
 
-    return totalHours === undefined ? '-' : String(totalHours)
+    if (!Number.isNaN(startTime) && Number.isInteger(durationMonths) && durationMonths > 0) {
+        const endDate = new Date(startTime)
+        endDate.setUTCMonth(endDate.getUTCMonth() + durationMonths)
+
+        return endDate.toISOString()
+    }
+
+    return assignment.endDate || undefined
 }
 
 /** Same figure as the engagement's Assignees page: total hours minus hours already paid. */
@@ -237,22 +252,14 @@ function renderRow(
         <tr key={`${engagement.id}-${assignment.id}`}>
             <td className={styles.memberHandle}>{assignment.memberHandle || '-'}</td>
             <td className={styles.customerName}>{customerName || '-'}</td>
-            <td className={styles.engagementTitle}>
-                {engagementDetailsRoute
-                    ? (
-                        <Link className={styles.link} to={engagementDetailsRoute}>
-                            {engagement.title || '-'}
-                        </Link>
-                    )
-                    : engagement.title || '-'}
-            </td>
             <td>
                 <span className={classNames(styles.statusPill, getStatusPillClass(status))}>
                     {normalizeAssignmentStatus(status) || '-'}
                 </span>
             </td>
-            <td>{formatTotalHours(assignment)}</td>
             <td>{formatHoursLeft(assignment, processedHoursById)}</td>
+            <td>{formatDate(getAssignmentEndDate(assignment))}</td>
+            <td>{formatDate(assignment.wiproIdEndDate)}</td>
             <td>{formatDate(assignment.lastPaidAt)}</td>
             <td>{formatPaymentCycle(assignment)}</td>
             <td>
@@ -264,7 +271,18 @@ function renderRow(
                                 state={{ backUrl }}
                                 to={assignmentsRoute}
                             >
-                                Manage
+                                Assignment
+                            </Link>
+                        )
+                        : undefined}
+                    {engagementDetailsRoute
+                        ? (
+                            <Link
+                                className={styles.actionLink}
+                                title={engagement.title || undefined}
+                                to={engagementDetailsRoute}
+                            >
+                                Engagement
                             </Link>
                         )
                         : undefined}
