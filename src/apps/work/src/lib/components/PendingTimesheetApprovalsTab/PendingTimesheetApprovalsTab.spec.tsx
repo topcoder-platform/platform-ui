@@ -288,6 +288,18 @@ describe('PendingTimesheetApprovalsTab', () => {
             .toBeTruthy()
     })
 
+    it('does not request a work period longer than 45 days', () => {
+        render(<PendingTimesheetApprovalsTab />)
+
+        fireEvent.change(screen.getByLabelText('Work period from'), { target: { value: '2026-10-01' } })
+        fireEvent.change(screen.getByLabelText('Work period to'), { target: { value: '2026-11-15' } })
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(expect.anything(), false)
+        expect(screen.getByText('The work period cannot span more than 45 days.'))
+            .toBeTruthy()
+    })
+
     it('sends one reminder request for the selected assignments and reports the result', async () => {
         mockedSendReminders.mockResolvedValue({
             engagementsWithoutManagers: [{ engagementId: 'eng2', engagementTitle: 'Data Engineer' }],
