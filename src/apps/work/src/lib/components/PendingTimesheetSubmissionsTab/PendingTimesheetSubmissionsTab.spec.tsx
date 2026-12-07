@@ -306,9 +306,24 @@ describe('PendingTimesheetSubmissionsTab', () => {
             .toHaveBeenLastCalledWith(expect.objectContaining({ managerAssigned: false, page: 1 }), true)
     })
 
+    it('requests a work period of up to 45 days', () => {
+        render(<PendingTimesheetSubmissionsTab />)
+
+        fireEvent.change(screen.getByLabelText('Work period from'), { target: { value: '2026-10-01' } })
+        fireEvent.change(screen.getByLabelText('Work period to'), { target: { value: '2026-11-14' } })
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(
+                expect.objectContaining({ fromDate: '2026-10-01', toDate: '2026-11-14' }),
+                true,
+            )
+        expect(screen.queryByText(/cannot span more than/))
+            .toBeNull()
+    })
+
     it.each([
         ['2026-11-13', '2026-11-09', 'The to date cannot be earlier than the from date.'],
-        ['2026-10-01', '2026-11-01', 'The work period cannot span more than 31 days.'],
+        ['2026-10-01', '2026-11-15', 'The work period cannot span more than 45 days.'],
         ['', '2026-11-13', 'Select the work period to view data.'],
     ])('does not request the period %p to %p', (fromDate, toDate, message) => {
         render(<PendingTimesheetSubmissionsTab />)

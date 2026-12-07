@@ -48,8 +48,11 @@ import styles from './PendingTimesheetSubmissionsTab.module.scss'
 const noopCheckboxChange = (() => undefined) as (event: Event) => void
 
 const FILTER_DEBOUNCE_MS = 300
-/** The longest period the member's timesheet page can open, which is where the reminder links. */
-const MAX_PERIOD_DAYS = 31
+/**
+ * The longest period the API lists and reminds about. Longer than a timesheet save; the reminder
+ * email opens the member's timesheet on the first days of the period it can save.
+ */
+const MAX_PERIOD_DAYS = 45
 const DAY_IN_MS = 24 * 60 * 60 * 1000
 
 const columnLabels = [
