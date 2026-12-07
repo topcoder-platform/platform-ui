@@ -3213,32 +3213,36 @@ describe('ChallengeDetailsPage member flows', () => {
             .toEqual(['4th', '6th', '5th'])
     })
 
-    it('omits ratings from the exact three-winner podium state', () => {
+    it.each([2, 3])('shows each member’s colored rating on a %i-winner Marathon Match podium', count => {
+        const members = [
+            { color: 'ratingGreen', handle: 'first', maxRating: 1100, userId: '1' },
+            { color: 'ratingYellow', handle: 'second', maxRating: 1600, userId: '2' },
+            { color: 'ratingBlue', handle: 'third', maxRating: 1400, userId: '3' },
+        ].slice(0, count)
         mockChallenge = {
             ...mockChallenge,
-            winners: [
-                { handle: 'first', placement: 1, userId: '1' },
-                { handle: 'second', placement: 2, userId: '2' },
-                { handle: 'third', placement: 3, userId: '3' },
-            ],
+            status: 'COMPLETED',
+            track: 'Data Science',
+            type: 'Marathon Match',
+            winners: members.map((member, index) => ({
+                handle: member.handle,
+                placement: index + 1,
+                userId: member.userId,
+            })),
         }
-        mockMemberProfiles = [
-            { handle: 'first', maxRating: 1600, userId: '1' },
-            { handle: 'second', maxRating: 1500, userId: '2' },
-            { handle: 'third', maxRating: 1400, userId: '3' },
-        ]
-        mockWinnerStats = [
-            { handle: 'first', stats: { DEVELOP: { wins: 7 } } },
-            { handle: 'second', stats: { DEVELOP: { wins: 6 } } },
-            { handle: 'third', stats: { DEVELOP: { wins: 5 } } },
-        ]
+        mockMemberProfiles = members
 
         renderPage()
         fireEvent.click(screen.getByRole('tab', { name: 'Winners' }))
 
-        screen.getAllByRole('article')
-            .forEach(card => expect(card)
-                .not.toHaveTextContent('rating'))
+        const cards = screen.getAllByRole('article')
+        expect(cards)
+            .toHaveLength(count)
+        members.forEach((member, index) => {
+            expect(within(cards[index])
+                .getByText(`${member.maxRating} rating`))
+                .toHaveClass(member.color)
+        })
         expect(screen.queryByRole('table', { name: 'Remaining winners' }))
             .not.toBeInTheDocument()
     })

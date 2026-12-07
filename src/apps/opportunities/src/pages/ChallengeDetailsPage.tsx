@@ -2444,7 +2444,6 @@ interface WinnerCardProps {
     profile?: MemberProfileSummary
     prize?: ChallengePlacementPrize
     rating?: number
-    showRating: boolean
     trackLabel: string
     wins?: number
     winner: ChallengeWinner
@@ -2559,12 +2558,8 @@ const WinnerCard: FC<WinnerCardProps> = props => {
             />
             <span className={styles.winnerMemberStats}>
                 <span>{`${props.wins ?? '—'} ${props.trackLabel} wins`}</span>
-                {props.showRating && (
-                    <>
-                        <span aria-hidden='true' className={styles.winnerStatsDivider} />
-                        <span className={ratingClass(props.rating)}>{`${props.rating ?? '—'} rating`}</span>
-                    </>
-                )}
+                <span aria-hidden='true' className={styles.winnerStatsDivider} />
+                <span className={ratingClass(props.rating)}>{`${props.rating ?? '—'} rating`}</span>
             </span>
         </article>
     )
@@ -2755,11 +2750,6 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                 : second.finalScore - first.finalScore
             return scoreDifference || first.placement - second.placement
         })
-    const qualityAssuranceChallenge = ['qa', 'qualityassurance']
-        .includes(challengeCatalogKey(props.challenge.track))
-    const showWinnerRating = qualityAssuranceChallenge
-        || rankedWinners.length === 1
-        || rankedWinners.length > 3
     return (
         <section className={styles.winnersSection}>
             <h2>Winners</h2>
@@ -2775,7 +2765,6 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                                 prize={entry.prize}
                                 profile={entry.profile}
                                 rating={entry.rating}
-                                showRating={showWinnerRating}
                                 trackLabel={trackLabel}
                                 winner={entry.winner}
                                 wins={entry.wins}
