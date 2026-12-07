@@ -3,6 +3,7 @@
 import {
     FC,
     useCallback,
+    useEffect,
     useMemo,
     useState,
 } from 'react'
@@ -15,11 +16,18 @@ import {
 
 import { ApprovedTimesheetRow } from '../../models'
 import {
+    fetchProjectBillingAccount,
+    FetchProjectBillingAccountResponse,
+} from '../../services/projects.service'
+import {
     ApprovedTimesheetAssigneeSummary,
     getApprovedTimesheetPaymentAmount,
     summarizeApprovedTimesheetsByEngagement,
 } from '../../utils/approved-timesheet.utils'
-import { formatCurrency } from '../../utils/payment.utils'
+import {
+    calculatePaymentChallengeFee,
+    formatCurrency,
+} from '../../utils/payment.utils'
 
 import styles from './ApprovedTimesheetsTab.module.scss'
 
@@ -56,11 +64,54 @@ function renderAssigneeHours(assignee: ApprovedTimesheetAssigneeSummary): JSX.El
     )
 }
 
+/** Billing account markup per project id; undefined when the project has none or it failed to load. */
+type ProjectMarkups = Record<string, number | undefined>
+
+async function fetchProjectMarkup(projectId: string): Promise<[string, number | undefined]> {
+    try {
+        const { billingAccount }: FetchProjectBillingAccountResponse = await fetchProjectBillingAccount(projectId)
+
+        return [projectId, billingAccount?.markup]
+    } catch {
+        return [projectId, undefined]
+    }
+}
+
 export const PayApprovedTimesheetsModal: FC<PayApprovedTimesheetsModalProps> = (
     props: PayApprovedTimesheetsModalProps,
 ) => {
     const [remarks, setRemarks] = useState<string>('')
+    const [projectMarkups, setProjectMarkups] = useState<ProjectMarkups>({})
     const isProcessing = props.isProcessing === true
+    // Joined, so a new rows array with the same projects does not load the billing accounts again.
+    const projectIdsKey = useMemo(
+        () => Array.from(new Set(props.rows.map(row => row.projectId)
+            .filter(Boolean)))
+            .sort()
+            .join(','),
+        [props.rows],
+    )
+
+    // The fee is the amount times the project billing account markup, as on the Assignees page.
+    useEffect(() => {
+        if (!props.open || !projectIdsKey) {
+            return undefined
+        }
+
+        let cancelled = false
+
+        Promise.all(projectIdsKey.split(',')
+            .map(fetchProjectMarkup))
+            .then(entries => {
+                if (!cancelled) {
+                    setProjectMarkups(Object.fromEntries(entries))
+                }
+            })
+
+        return () => {
+            cancelled = true
+        }
+    }, [projectIdsKey, props.open])
 
     const totals = useMemo(() => props.rows.reduce(
         (sum, row) => ({
@@ -134,12 +185,13 @@ export const PayApprovedTimesheetsModal: FC<PayApprovedTimesheetsModalProps> = (
                                         <th>Assignee</th>
                                         <th className={styles.numericCell}>Hours</th>
                                         <th className={styles.numericCell}>Amount</th>
+                                        <th className={styles.numericCell}>Fee</th>
                                     </tr>
                                 </thead>
                                 {engagements.map(engagement => (
                                     <tbody key={engagement.engagementId}>
                                         <tr>
-                                            <th className={styles.modalEngagementRow} colSpan={3} scope='colgroup'>
+                                            <th className={styles.modalEngagementRow} colSpan={4} scope='colgroup'>
                                                 {engagement.engagementTitle ? (
                                                     <a
                                                         href={
@@ -167,6 +219,12 @@ export const PayApprovedTimesheetsModal: FC<PayApprovedTimesheetsModalProps> = (
                                                 </td>
                                                 <td className={styles.numericCell}>
                                                     {formatCurrency(assignee.amount)}
+                                                </td>
+                                                <td className={styles.numericCell}>
+                                                    {formatCurrency(calculatePaymentChallengeFee(
+                                                        assignee.amount,
+                                                        projectMarkups[engagement.projectId],
+                                                    ))}
                                                 </td>
                                             </tr>
                                         ))}

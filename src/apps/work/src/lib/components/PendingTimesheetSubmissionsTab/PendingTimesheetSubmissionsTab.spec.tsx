@@ -133,6 +133,7 @@ function buildRow(overrides: Partial<PendingSubmissionTimesheetRow> = {}): Pendi
         engagementId: 'eng1',
         engagementTitle: 'Senior Frontend Engineer',
         id: 'asg1',
+        paymentCycle: 'WEEKLY',
         projectId: '100',
         workPeriodEnd: '2026-11-13',
         workPeriodStart: '2026-11-09',
@@ -151,6 +152,7 @@ describe('PendingTimesheetSubmissionsTab', () => {
             assignmentId: 'asg2',
             engagementTitle: 'Data Engineer',
             id: 'asg2',
+            paymentCycle: 'FORTNIGHTLY',
             workPeriodStart: '2026-11-11',
         }),
         buildRow({
@@ -261,6 +263,32 @@ describe('PendingTimesheetSubmissionsTab', () => {
             .toBe('noreferrer noopener')
     })
 
+    it('shows each assignment\'s payment cycle', () => {
+        mockedUseFetch.mockReturnValue({
+            error: undefined,
+            isLoading: false,
+            meta: { page: 1, perPage: 50, totalCount: 3, totalPages: 1 },
+            mutate,
+            rows: [
+                ...rows,
+                buildRow({ id: 'asg4', paymentCycle: undefined }),
+            ],
+        })
+
+        render(<PendingTimesheetSubmissionsTab />)
+
+        const headers = screen.getAllByRole('columnheader')
+            .map(header => header.textContent)
+        const paymentCycleIndex = headers.indexOf('Payment Cycle')
+
+        expect(paymentCycleIndex)
+            .toBe(headers.indexOf('Work Period') + 1)
+        expect(screen.getAllByRole('row')
+            .slice(1)
+            .map(row => row.children[paymentCycleIndex].textContent))
+            .toEqual(['Weekly', 'Fortnightly', 'Weekly', '-'])
+    })
+
     it('filters by engagement name and a picked work period', async () => {
         render(<PendingTimesheetSubmissionsTab excludeTestProjects />)
 
@@ -306,9 +334,24 @@ describe('PendingTimesheetSubmissionsTab', () => {
             .toHaveBeenLastCalledWith(expect.objectContaining({ managerAssigned: false, page: 1 }), true)
     })
 
+    it('requests a work period of up to 45 days', () => {
+        render(<PendingTimesheetSubmissionsTab />)
+
+        fireEvent.change(screen.getByLabelText('Work period from'), { target: { value: '2026-10-01' } })
+        fireEvent.change(screen.getByLabelText('Work period to'), { target: { value: '2026-11-14' } })
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(
+                expect.objectContaining({ fromDate: '2026-10-01', toDate: '2026-11-14' }),
+                true,
+            )
+        expect(screen.queryByText(/cannot span more than/))
+            .toBeNull()
+    })
+
     it.each([
         ['2026-11-13', '2026-11-09', 'The to date cannot be earlier than the from date.'],
-        ['2026-10-01', '2026-11-01', 'The work period cannot span more than 31 days.'],
+        ['2026-10-01', '2026-11-15', 'The work period cannot span more than 45 days.'],
         ['', '2026-11-13', 'Select the work period to view data.'],
     ])('does not request the period %p to %p', (fromDate, toDate, message) => {
         render(<PendingTimesheetSubmissionsTab />)

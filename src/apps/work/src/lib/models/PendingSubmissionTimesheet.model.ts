@@ -15,6 +15,8 @@ export interface PendingSubmissionTimesheetRow {
     engagementId: string
     engagementTitle: string
     id: string
+    /** The assignment's payment cycle: WEEKLY, FORTNIGHTLY or MONTHLY. */
+    paymentCycle?: string | null
     projectId: string
     /** YYYY-MM-DD; the requested period clipped to the assignment's own dates. */
     workPeriodEnd: string

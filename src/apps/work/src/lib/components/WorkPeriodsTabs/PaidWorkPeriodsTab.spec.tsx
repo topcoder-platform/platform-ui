@@ -171,6 +171,27 @@ describe('PaidWorkPeriodsTab', () => {
             .toBeNull()
     })
 
+    it('aligns the amount headers with the amounts under them', () => {
+        render(<PaidWorkPeriodsTab />)
+
+        const headers = screen.getAllByRole('columnheader')
+        const [, timesheetRow] = screen.getAllByRole('row')
+        const cells = within(timesheetRow)
+            .getAllByRole('cell')
+        const amountLabels = ['Member Payment Amount', 'Challenge Fee Amount']
+
+        amountLabels.forEach(label => {
+            const index = headers.findIndex(header => header.textContent === label)
+
+            expect(headers[index].className)
+                .toBe('numeric')
+            expect(cells[index].className)
+                .toBe('numeric')
+        })
+        expect(headers[0].className)
+            .toBe('')
+    })
+
     it('filters by engagement, assignee and work period', () => {
         render(<PaidWorkPeriodsTab excludeTestProjects />)
 
