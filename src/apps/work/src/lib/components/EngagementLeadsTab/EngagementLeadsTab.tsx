@@ -402,7 +402,7 @@ export const EngagementLeadsTab: FC<EngagementLeadsTabProps> = (props: Engagemen
                                         <td>{lead.workEmail}</td>
                                         <td>{lead.smu}</td>
                                         <td className={styles.compactCell}>{lead.resourcesRequired}</td>
-                                        <td className={styles.compactCell}>{lead.engagementDuration}</td>
+                                        <td className={styles.durationCell}>{lead.engagementDuration}</td>
                                         <td>{lead.maximumCost || '—'}</td>
                                         {/* Moves on a status change or a new note, not on calculator use. */}
                                         <td>{formatLeadDate(lead.updatedAt)}</td>
