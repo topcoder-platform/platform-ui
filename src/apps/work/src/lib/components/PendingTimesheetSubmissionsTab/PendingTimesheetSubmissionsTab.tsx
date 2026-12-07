@@ -59,9 +59,24 @@ const columnLabels = [
     'Engagement Name',
     'Assignee',
     'Work Period',
+    'Payment Cycle',
     'Approver',
     'Reminder Sent Date',
 ]
+
+const PAYMENT_CYCLE_LABELS: Record<string, string> = {
+    FORTNIGHTLY: 'Fortnightly',
+    MONTHLY: 'Monthly',
+    WEEKLY: 'Weekly',
+}
+
+function formatPaymentCycle(paymentCycle?: string | null): string {
+    const normalized = String(paymentCycle || '')
+        .trim()
+        .toUpperCase()
+
+    return PAYMENT_CYCLE_LABELS[normalized] || '-'
+}
 
 function getPeriodError(fromDate?: Date, toDate?: Date): string | undefined {
     if (!fromDate || !toDate) {
@@ -296,6 +311,7 @@ export const PendingTimesheetSubmissionsTab: FC<PendingTimesheetSubmissionsTabPr
                         workPeriod={formatApprovedTimesheetWorkPeriod(row)}
                     />
                 </td>
+                <td className={styles.noWrap}>{formatPaymentCycle(row.paymentCycle)}</td>
                 <td className={row.approvers.length ? undefined : styles.noApprover}>
                     {formatApprovers(row.approvers)}
                 </td>

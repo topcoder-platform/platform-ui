@@ -133,6 +133,7 @@ function buildRow(overrides: Partial<PendingSubmissionTimesheetRow> = {}): Pendi
         engagementId: 'eng1',
         engagementTitle: 'Senior Frontend Engineer',
         id: 'asg1',
+        paymentCycle: 'WEEKLY',
         projectId: '100',
         workPeriodEnd: '2026-11-13',
         workPeriodStart: '2026-11-09',
@@ -151,6 +152,7 @@ describe('PendingTimesheetSubmissionsTab', () => {
             assignmentId: 'asg2',
             engagementTitle: 'Data Engineer',
             id: 'asg2',
+            paymentCycle: 'FORTNIGHTLY',
             workPeriodStart: '2026-11-11',
         }),
         buildRow({
@@ -259,6 +261,32 @@ describe('PendingTimesheetSubmissionsTab', () => {
             .toBe('_blank')
         expect(periodLink.getAttribute('rel'))
             .toBe('noreferrer noopener')
+    })
+
+    it('shows each assignment\'s payment cycle', () => {
+        mockedUseFetch.mockReturnValue({
+            error: undefined,
+            isLoading: false,
+            meta: { page: 1, perPage: 50, totalCount: 3, totalPages: 1 },
+            mutate,
+            rows: [
+                ...rows,
+                buildRow({ id: 'asg4', paymentCycle: undefined }),
+            ],
+        })
+
+        render(<PendingTimesheetSubmissionsTab />)
+
+        const headers = screen.getAllByRole('columnheader')
+            .map(header => header.textContent)
+        const paymentCycleIndex = headers.indexOf('Payment Cycle')
+
+        expect(paymentCycleIndex)
+            .toBe(headers.indexOf('Work Period') + 1)
+        expect(screen.getAllByRole('row')
+            .slice(1)
+            .map(row => row.children[paymentCycleIndex].textContent))
+            .toEqual(['Weekly', 'Fortnightly', 'Weekly', '-'])
     })
 
     it('filters by engagement name and a picked work period', async () => {
