@@ -32,6 +32,9 @@ const columnLabels = [
     'Challenge Fee Amount',
 ]
 
+/** Amount columns, right-aligned like the amounts under them. */
+const numericColumnLabels = new Set(['Member Payment Amount', 'Challenge Fee Amount'])
+
 interface PaidWorkPeriodsTabProps {
     /** Leaves out assignments on the test projects the API is configured with. */
     excludeTestProjects?: boolean
@@ -140,7 +143,14 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
                 <table className={styles.table}>
                     <thead>
                         <tr>
-                            {columnLabels.map(label => <th key={label}>{label}</th>)}
+                            {columnLabels.map(label => (
+                                <th
+                                    className={numericColumnLabels.has(label) ? styles.numeric : undefined}
+                                    key={label}
+                                >
+                                    {label}
+                                </th>
+                            ))}
                         </tr>
                     </thead>
                     <tbody>
