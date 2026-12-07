@@ -46,6 +46,14 @@
     white-space: nowrap;
 }
 
+// Free text from the intake form, so it wraps inside its column instead of running into the next one.
+.durationCell {
+    max-width: 96px;
+    overflow-wrap: anywhere;
+    text-align: center;
+    white-space: normal;
+}
+
 .sortButton {
     appearance: none;
     background: transparent;
