@@ -35,6 +35,7 @@ import {
     showInfoToast,
     showSuccessToast,
 } from '../../utils/toast.utils'
+import { getWorkPeriodRangeError } from '../../utils/work-period-range.utils'
 import { ConfirmationModal } from '../ConfirmationModal'
 import { ErrorMessage } from '../ErrorMessage'
 import { LoadingSpinner } from '../LoadingSpinner'
@@ -134,7 +135,7 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
 
     const fromDateFilter = fromDate ? toWorkDateString(fromDate) : undefined
     const toDateFilter = toDate ? toWorkDateString(toDate) : undefined
-    const isRangeInverted = !!fromDateFilter && !!toDateFilter && toDateFilter < fromDateFilter
+    const rangeError = getWorkPeriodRangeError(fromDate, toDate)
 
     useEffect(() => {
         const timeout = setTimeout(() => {
@@ -148,7 +149,7 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
         setPage(1)
     }, [engagementFilter, excludeTestProjects, fromDateFilter, sortOrder, toDateFilter])
 
-    // An inverted range is shown as an error and never sent.
+    // An inverted or over-long range is shown as an error and never sent.
     const pendingResult = useFetchPendingApprovalTimesheets(
         {
             engagement: engagementFilter || undefined,
@@ -159,7 +160,7 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
             sortOrder,
             toDate: toDateFilter,
         },
-        !isRangeInverted,
+        !rangeError,
     )
     const rows = pendingResult.rows
     const totalCount = pendingResult.meta?.totalCount ?? 0
@@ -350,8 +351,8 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
     }
 
     function renderTable(): JSX.Element {
-        if (isRangeInverted) {
-            return <ErrorMessage message='The to date cannot be earlier than the from date.' />
+        if (rangeError) {
+            return <ErrorMessage message={rangeError} />
         }
 
         if (pendingResult.error) {
@@ -497,7 +498,7 @@ export const PendingTimesheetApprovalsTab: FC<PendingTimesheetApprovalsTabProps>
 
             {renderTable()}
 
-            {totalCount > 0 && !pendingResult.error && !isRangeInverted && (
+            {totalCount > 0 && !pendingResult.error && !rangeError && (
                 <Pagination
                     page={page}
                     perPage={perPage}

@@ -174,14 +174,28 @@ describe('WorkPeriodSummaryTab', () => {
             )
     })
 
-    it('does not request a period longer than 93 days', () => {
+    it('requests a work period of up to 45 days', () => {
         render(<WorkPeriodSummaryTab />)
 
-        fireEvent.change(screen.getByLabelText('Work period from'), { target: { value: '2026-08-01' } })
+        fireEvent.change(screen.getByLabelText('Work period from'), { target: { value: '2026-10-01' } })
+        fireEvent.change(screen.getByLabelText('Work period to'), { target: { value: '2026-11-14' } })
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(
+                expect.objectContaining({ fromDate: '2026-10-01', toDate: '2026-11-14' }),
+                true,
+            )
+    })
+
+    it('does not request a period longer than 45 days', () => {
+        render(<WorkPeriodSummaryTab />)
+
+        fireEvent.change(screen.getByLabelText('Work period from'), { target: { value: '2026-10-01' } })
+        fireEvent.change(screen.getByLabelText('Work period to'), { target: { value: '2026-11-15' } })
 
         expect(mockedUseFetch)
             .toHaveBeenLastCalledWith(expect.anything(), false)
-        expect(screen.getByText('The work period cannot span more than 93 days.'))
+        expect(screen.getByText('The work period cannot span more than 45 days.'))
             .toBeTruthy()
     })
 })
