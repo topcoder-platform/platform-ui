@@ -230,6 +230,18 @@ describe('PaidWorkPeriodsTab', () => {
             .toBeTruthy()
     })
 
+    it('does not request a work period longer than 45 days', () => {
+        render(<PaidWorkPeriodsTab />)
+
+        fireEvent.change(screen.getByLabelText('Work period from'), { target: { value: '2026-10-01' } })
+        fireEvent.change(screen.getByLabelText('Work period to'), { target: { value: '2026-11-15' } })
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(expect.anything(), false)
+        expect(screen.getByText('The work period cannot span more than 45 days.'))
+            .toBeTruthy()
+    })
+
     it('says when payment details could not be read', () => {
         mockRows([buildRow({ challengeFee: null, memberPaymentAmount: null })], false)
 

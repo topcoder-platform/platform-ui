@@ -8,6 +8,7 @@ import { PaidWorkPeriodRow } from '../../models'
 import { formatDate } from '../../utils/date.utils'
 import { formatCurrency } from '../../utils/payment.utils'
 import { toWorkDateString } from '../../utils/timesheet-reminder.utils'
+import { getWorkPeriodRangeError } from '../../utils/work-period-range.utils'
 import { ErrorMessage } from '../ErrorMessage'
 import { LoadingSpinner } from '../LoadingSpinner'
 import { Pagination } from '../Pagination'
@@ -54,7 +55,7 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
 
     const fromDateFilter = fromDate ? toWorkDateString(fromDate) : undefined
     const toDateFilter = toDate ? toWorkDateString(toDate) : undefined
-    const isRangeInverted = !!fromDateFilter && !!toDateFilter && toDateFilter < fromDateFilter
+    const rangeError = getWorkPeriodRangeError(fromDate, toDate)
 
     const handleTextFiltersChange = useCallback((filters: WorkPeriodTextFilters): void => {
         setTextFilters(current => (
@@ -78,7 +79,7 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
             perPage,
             toDate: toDateFilter,
         },
-        !isRangeInverted,
+        !rangeError,
     )
     const rows = result.data?.data ?? []
     const totalCount = result.data?.meta.totalCount ?? 0
@@ -118,8 +119,8 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
     }
 
     function renderTable(): JSX.Element {
-        if (isRangeInverted) {
-            return <ErrorMessage message='The to date cannot be earlier than the from date.' />
+        if (rangeError) {
+            return <ErrorMessage message={rangeError} />
         }
 
         if (result.error) {
@@ -189,7 +190,7 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
 
             {renderTable()}
 
-            {totalCount > 0 && !result.error && !isRangeInverted && (
+            {totalCount > 0 && !result.error && !rangeError && (
                 <Pagination
                     page={page}
                     perPage={perPage}

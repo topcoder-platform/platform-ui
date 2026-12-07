@@ -7,6 +7,7 @@ import { TIMESHEETS_PAGE_SIZE } from '../../constants'
 import { useFetchWorkPeriodSummary } from '../../hooks'
 import { WorkPeriodStatus, WorkPeriodSummaryRow } from '../../models'
 import { toWorkDateString } from '../../utils/timesheet-reminder.utils'
+import { getWorkPeriodRangeError } from '../../utils/work-period-range.utils'
 import { ErrorMessage } from '../ErrorMessage'
 import { LoadingSpinner } from '../LoadingSpinner'
 import { Pagination } from '../Pagination'
@@ -15,10 +16,6 @@ import { TimesheetEngagementLink, TimesheetWorkPeriodLink } from '../TimesheetEn
 import { formatWorkPeriod } from './work-period.utils'
 import { WorkPeriodFilters, WorkPeriodTextFilters } from './WorkPeriodFilters'
 import styles from './WorkPeriods.module.scss'
-
-/** Matches the API's limit: the summary is worked out day by day. */
-const MAX_PERIOD_DAYS = 93
-const DAY_IN_MS = 24 * 60 * 60 * 1000
 
 const STATUS_LABELS: Record<WorkPeriodStatus, string> = {
     APPROVED: 'Approved',
@@ -51,15 +48,7 @@ function getPeriodError(fromDate?: Date, toDate?: Date): string | undefined {
         return 'Select the work period to view data.'
     }
 
-    if (toDate.getTime() < fromDate.getTime()) {
-        return 'The to date cannot be earlier than the from date.'
-    }
-
-    if (Math.round((toDate.getTime() - fromDate.getTime()) / DAY_IN_MS) + 1 > MAX_PERIOD_DAYS) {
-        return `The work period cannot span more than ${MAX_PERIOD_DAYS} days.`
-    }
-
-    return undefined
+    return getWorkPeriodRangeError(fromDate, toDate)
 }
 
 interface EngagementGroup {
