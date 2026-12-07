@@ -11,6 +11,7 @@ import {
 import { ApprovedTimesheetRow } from '../../models'
 import { useFetchApprovedTimesheets } from '../../hooks'
 import { createApprovedTimesheetPayments } from '../../services/approved-timesheet-payments.service'
+import { fetchProjectBillingAccount } from '../../services/projects.service'
 
 import { ApprovedTimesheetsTab } from './ApprovedTimesheetsTab'
 
@@ -54,6 +55,9 @@ jest.mock('../../hooks', () => ({
 jest.mock('../../services/approved-timesheet-payments.service', () => ({
     createApprovedTimesheetPayments: jest.fn(),
 }))
+jest.mock('../../services/projects.service', () => ({
+    fetchProjectBillingAccount: jest.fn(),
+}))
 jest.mock('../../utils/toast.utils', () => ({
     showErrorToast: jest.fn(),
     showSuccessToast: jest.fn(),
@@ -71,6 +75,9 @@ jest.mock('../Pagination', () => ({
 const mockedUseFetch = useFetchApprovedTimesheets as jest.MockedFunction<typeof useFetchApprovedTimesheets>
 const mockedCreatePayments = createApprovedTimesheetPayments as jest.MockedFunction<
     typeof createApprovedTimesheetPayments
+>
+const mockedFetchBillingAccount = fetchProjectBillingAccount as jest.MockedFunction<
+    typeof fetchProjectBillingAccount
 >
 
 function buildRow(overrides: Partial<ApprovedTimesheetRow> = {}): ApprovedTimesheetRow {
@@ -237,7 +244,15 @@ describe('ApprovedTimesheetsTab', () => {
             .toBeTruthy()
     })
 
-    it('breaks the selection down by engagement and assignee', () => {
+    it('breaks the selection down by engagement and assignee, with the fee', async () => {
+        mockedFetchBillingAccount.mockImplementation(async projectId => {
+            if (projectId === '100') {
+                return { billingAccount: { active: true, id: 'ba-1', markup: 1.25 } } as never
+            }
+
+            throw new Error('Not found')
+        })
+
         mockedUseFetch.mockReturnValue({
             error: undefined,
             isLoading: false,
@@ -259,6 +274,7 @@ describe('ApprovedTimesheetsTab', () => {
                     engagementTitle: 'Data Engineer',
                     hours: 45,
                     id: 'row-2',
+                    projectId: '200',
                 }),
             ],
         } as never)
@@ -269,18 +285,24 @@ describe('ApprovedTimesheetsTab', () => {
         fireEvent.click(screen.getByText('Pay'))
 
         const dialog = screen.getByRole('dialog')
-        const rowsText = Array.from(dialog.querySelectorAll('tbody tr'))
+        const readRows = (): string[] => Array.from(dialog.querySelectorAll('tbody tr'))
             .map(row => Array.from(row.querySelectorAll('th, td'))
                 .map(cell => cell.textContent)
                 .join(' | '))
 
-        expect(rowsText)
+        expect(Array.from(dialog.querySelectorAll('thead th'))
+            .map(header => header.textContent))
+            .toEqual(['Assignee', 'Hours', 'Amount', 'Fee'])
+        // The fee is the amount times the project's billing account markup; a dash when it is unknown.
+        await waitFor(() => expect(readRows())
             .toEqual([
                 'Senior Frontend Engineer',
-                'johnsmith | 50 | $2,500.00',
+                'johnsmith | 50 | $2,500.00 | $3,125.00',
                 'Data Engineer',
-                'janedoe | 45 | $2,250.00',
-            ])
+                'janedoe | 45 | $2,250.00 | -',
+            ]))
+        expect(mockedFetchBillingAccount)
+            .toHaveBeenCalledTimes(2)
         // 50 hours over two 40-hour weeks is fine; 45 hours in one 40-hour week is flagged.
         expect(screen.getByText('50')
             .closest('[data-tooltip]'))
