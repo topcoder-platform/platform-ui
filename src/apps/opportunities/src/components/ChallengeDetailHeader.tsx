@@ -1,5 +1,5 @@
 /* eslint-disable react/jsx-no-bind */
-import { CSSProperties, FC, useState } from 'react'
+import { CSSProperties, FC, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import classNames from 'classnames'
 
@@ -55,7 +55,7 @@ import {
 } from './challenge-card.utils'
 import styles from './ChallengeDetailHeader.module.scss'
 
-const COLLAPSED_LABEL_COUNT = 8
+const MOBILE_LABEL_COUNT = 8
 
 interface ChallengeDetailHeaderProps {
     busy: boolean
@@ -253,6 +253,92 @@ function challengeLabels(challenge: ChallengeOpportunity): ChallengeLabel[] {
             seen.add(entry.label)
             return true
         })
+}
+
+/** Fits desktop labels and their overflow button into the masthead's available width. */
+const ChallengeLabels: FC<{ labels: ChallengeLabel[] }> = props => {
+    const rowRef = useRef<HTMLDivElement>(null)
+    const counterRef = useRef<HTMLSpanElement>(null)
+    const [collapsedCount, setCollapsedCount] = useState(MOBILE_LABEL_COUNT)
+    const [expanded, setExpanded] = useState(false)
+
+    useLayoutEffect(() => {
+        const row = rowRef.current
+        const counter = counterRef.current
+        if (expanded || !row || !counter) return undefined
+
+        const links = Array.from(row.querySelectorAll('a'))
+        const measure = (): void => {
+            // The counter probe is only laid out in the desktop masthead.
+            if (!counter.offsetHeight) {
+                setCollapsedCount(MOBILE_LABEL_COUNT)
+                return
+            }
+
+            const available = row.getBoundingClientRect().width
+            const gap = parseFloat(getComputedStyle(row).columnGap)
+            let used = 0
+            const ends = links.map((link, index) => {
+                used += link.getBoundingClientRect().width + (index ? gap : 0)
+                return used
+            })
+            let count = links.length
+            if (used > available) {
+                count = ends.findIndex(end => end > available)
+                // Reserve the actual +N width, including changes in the number of digits.
+                while (count > 0) {
+                    counter.textContent = `+${links.length - count}`
+                    if (ends[count - 1] + gap + counter.getBoundingClientRect().width <= available) break
+                    count -= 1
+                }
+            }
+
+            setCollapsedCount(count)
+        }
+
+        measure()
+        if (typeof ResizeObserver === 'undefined') {
+            window.addEventListener('resize', measure)
+            return () => window.removeEventListener('resize', measure)
+        }
+
+        const observer = new ResizeObserver(measure)
+        observer.observe(row)
+        links.forEach(link => observer.observe(link))
+        observer.observe(counter)
+        return () => observer.disconnect()
+    }, [props.labels, expanded])
+
+    const hiddenCount = props.labels.length - collapsedCount
+    return (
+        <div className={classNames(styles.skills, { [styles.collapsedSkills]: !expanded })} ref={rowRef}>
+            {props.labels.map((entry, index) => {
+                const hidden = !expanded && index >= collapsedCount
+                return (
+                    <Link
+                        aria-hidden={hidden || undefined}
+                        className={classNames({ [styles.tagLabel]: entry.isTag, [styles.measureOnly]: hidden })}
+                        key={entry.label}
+                        tabIndex={hidden ? -1 : undefined}
+                        to={`/opportunities/competitions?search=${encodeURIComponent(entry.label)}`}
+                    >
+                        {entry.label}
+                    </Link>
+                )
+            })}
+            {hiddenCount > 0 && (
+                <button
+                    aria-expanded={expanded}
+                    aria-label={expanded ? 'Show fewer tags' : 'Show all tags'}
+                    onClick={() => setExpanded(value => !value)}
+                    type='button'
+                >
+                    {expanded ? 'Show less' : `+${hiddenCount}`}
+                </button>
+            )}
+            <span aria-hidden='true' className={classNames(styles.measureOnly, styles.countProbe)} ref={counterRef} />
+        </div>
+    )
 }
 
 /**
@@ -528,7 +614,6 @@ function timelineTimezone(): string {
  * @throws Does not throw.
  */
 export const ChallengeDetailHeader: FC<ChallengeDetailHeaderProps> = props => {
-    const [labelsExpanded, setLabelsExpanded] = useState(false)
     const [timelineOpen, setTimelineOpen] = useState(false)
     const cancelled = challengeIsCancelled(props.challenge)
     const currentPhase = challengeCurrentPhase(props.challenge)
@@ -567,8 +652,7 @@ export const ChallengeDetailHeader: FC<ChallengeDetailHeaderProps> = props => {
     // Per design, the top tier drops to 22px once the card also has to carry
     // lower placement prizes, so the three featured amounts stay inside the frame.
     const denseFeaturedPrizes = challengePrizes.length > 3
-    const labels = challengeLabels(props.challenge)
-    const visibleLabels = labelsExpanded ? labels : labels.slice(0, COLLAPSED_LABEL_COUNT)
+    const labels = useMemo(() => challengeLabels(props.challenge), [props.challenge])
     const expandedTimeline = challengeTimelineItems(props.challenge, phase)
     // Half-width endpoint columns put Launch and Winners at the header edges
     // while keeping the 36px nodes evenly spaced and centered over phase labels.
@@ -609,30 +693,7 @@ export const ChallengeDetailHeader: FC<ChallengeDetailHeaderProps> = props => {
                             </span>
                         </div>
                         <h1>{props.challenge.name}</h1>
-                        {labels.length > 0 && (
-                            <div className={styles.skills}>
-                                {visibleLabels.map(entry => (
-                                    <Link
-                                        className={classNames({ [styles.tagLabel]: entry.isTag })}
-                                        key={entry.label}
-                                        to={`/opportunities/competitions?search=${
-                                            encodeURIComponent(entry.label)}`}
-                                    >
-                                        {entry.label}
-                                    </Link>
-                                ))}
-                                {labels.length > COLLAPSED_LABEL_COUNT && (
-                                    <button
-                                        aria-expanded={labelsExpanded}
-                                        aria-label={labelsExpanded ? 'Show fewer tags' : 'Show all tags'}
-                                        onClick={() => setLabelsExpanded(expanded => !expanded)}
-                                        type='button'
-                                    >
-                                        {labelsExpanded ? 'Show less' : `+${labels.length - COLLAPSED_LABEL_COUNT}`}
-                                    </button>
-                                )}
-                            </div>
-                        )}
+                        {labels.length > 0 && <ChallengeLabels key={props.challenge.id} labels={labels} />}
                         <div className={styles.timeline}>
                             <span>
                                 <img alt='' aria-hidden='true' src={challengeCalendarIcon} />

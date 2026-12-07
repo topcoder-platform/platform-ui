@@ -2562,7 +2562,7 @@ const WinnerCard: FC<WinnerCardProps> = props => {
                 {props.showRating && (
                     <>
                         <span aria-hidden='true' className={styles.winnerStatsDivider} />
-                        <span>{`${props.rating ?? '—'} rating`}</span>
+                        <span className={ratingClass(props.rating)}>{`${props.rating ?? '—'} rating`}</span>
                     </>
                 )}
             </span>
@@ -2827,7 +2827,7 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                                                     </div>
                                                 </td>
                                                 <td>{entry.wins ?? '—'}</td>
-                                                <td>{entry.rating ?? '—'}</td>
+                                                <td className={ratingClass(entry.rating)}>{entry.rating ?? '—'}</td>
                                                 <td className={styles.winnerTableScore}>
                                                     {formatMarathonFinalScore(entry.finalScore, '-')}
                                                 </td>
