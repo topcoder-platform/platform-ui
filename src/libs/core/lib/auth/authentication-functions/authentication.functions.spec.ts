@@ -1,6 +1,8 @@
 import { decodeToken, getFreshToken } from '@topcoder-platform/tc-auth-lib'
+import { EnvironmentConfig } from '~/config'
 
 import { initializeAsync } from './authentication.functions'
+import { sessionRecoveryEvent } from './session-recovery'
 
 jest.mock('@topcoder-platform/tc-auth-lib', () => ({
     configureConnector: jest.fn(),
@@ -48,6 +50,25 @@ describe('browser session verification', () => {
         (decodeToken as jest.Mock).mockReturnValue(claims)
         expect(await initializeAsync())
             .toBeUndefined()
+    })
+
+    it('intercepts a legacy token returned by the connector after the app has mounted', async () => {
+        const originalEnv = EnvironmentConfig.ENV
+        const recover = jest.fn()
+        window.addEventListener(sessionRecoveryEvent, recover)
+        try {
+            EnvironmentConfig.ENV = 'dev';
+            (decodeToken as jest.Mock).mockReturnValue({ email_verified: true, exp: 172900, iat: 100 })
+            expect(await initializeAsync())
+                .toBeUndefined()
+            expect(recover)
+                .toHaveBeenCalledTimes(1)
+            expect(jest.getTimerCount())
+                .toBe(0)
+        } finally {
+            EnvironmentConfig.ENV = originalEnv
+            window.removeEventListener(sessionRecoveryEvent, recover)
+        }
     })
 
     it('treats malformed tokens as signed out', async () => {

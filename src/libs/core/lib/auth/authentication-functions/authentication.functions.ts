@@ -11,6 +11,7 @@ import { authentication as authenticationUrl } from './authentication-url.config
 import { CookieKeys } from './cookie-keys.enum'
 import { AuthUser } from './auth-user.model'
 import { hasVerifiedEmail } from './email-verification'
+import { needsSessionRecovery, sessionRecoveryEvent } from './session-recovery'
 
 interface TokenData {
     tokenV2?: string
@@ -44,6 +45,11 @@ export function getRegistrationSource(
 export async function initializeAsync(): Promise<string | undefined> {
     return getFreshToken()
         .then((tokenV3: string) => {
+            if (needsSessionRecovery(tokenV3)) {
+                window.dispatchEvent(new Event(sessionRecoveryEvent))
+                return {}
+            }
+
             if (!tokenV3 || !hasVerifiedEmail(decodeToken(tokenV3))) {
                 return {}
             }
