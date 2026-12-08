@@ -103,6 +103,7 @@ describe('Opportunities bearer rejection', () => {
         xhr.defaults.adapter = async config => {
             throw Object.assign(new Error('Request failed'), { response: { config, status } })
         }
+
         await expect(getAsync(url, xhr)).rejects.toBeDefined()
         if (unauthorized) {
             expect(rejected)
