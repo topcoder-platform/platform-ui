@@ -1,3 +1,5 @@
+import cookies from 'browser-cookies'
+
 import { decodeToken, getFreshToken } from '@topcoder-platform/tc-auth-lib'
 import { EnvironmentConfig } from '~/config'
 
@@ -68,6 +70,22 @@ describe('browser session verification', () => {
         } finally {
             EnvironmentConfig.ENV = originalEnv
             window.removeEventListener(sessionRecoveryEvent, recover)
+        }
+    })
+
+    it('keeps a signed-out Opportunities visitor anonymous without requesting a fresh token', async () => {
+        const location = window.location
+        Object.defineProperty(window, 'location', {
+            configurable: true,
+            value: { hostname: 'opportunities.topcoder-dev.com', pathname: '/reviews' },
+        })
+        try {
+            (cookies.get as jest.Mock).mockImplementation(name => (name === 'tcOpportunitiesGuest' ? '1' : undefined))
+            expect(await initializeAsync())
+                .toBeUndefined()
+            expect(getFreshToken).not.toHaveBeenCalled()
+        } finally {
+            Object.defineProperty(window, 'location', { configurable: true, value: location })
         }
     })
 

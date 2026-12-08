@@ -11,6 +11,7 @@ import { authentication as authenticationUrl } from './authentication-url.config
 import { CookieKeys } from './cookie-keys.enum'
 import { AuthUser } from './auth-user.model'
 import { hasVerifiedEmail } from './email-verification'
+import { isOpportunitiesGuest } from './opportunities-session'
 import { needsSessionRecovery, sessionRecoveryEvent } from './session-recovery'
 
 interface TokenData {
@@ -18,12 +19,18 @@ interface TokenData {
     tokenV3?: string
 }
 
-configureConnector({
-    connectorUrl: authenticationUrl,
-    frameId: 'tc-accounts-iframe',
-    mockMode: undefined,
-    mockToken: undefined,
-})
+let connectorConfigured = false
+
+function ensureConnector(): void {
+    if (connectorConfigured) return
+    configureConnector({
+        connectorUrl: authenticationUrl,
+        frameId: 'tc-accounts-iframe',
+        mockMode: undefined,
+        mockToken: undefined,
+    })
+    connectorConfigured = true
+}
 
 export function getRegistrationSource(
     activeTool: PlatformRoute | undefined,
@@ -43,8 +50,11 @@ export function getRegistrationSource(
 }
 
 export async function initializeAsync(): Promise<string | undefined> {
+    if (isOpportunitiesGuest(true)) return undefined
+    ensureConnector()
     return getFreshToken()
         .then((tokenV3: string) => {
+            if (isOpportunitiesGuest(true, tokenV3)) return {}
             if (needsSessionRecovery(tokenV3)) {
                 window.dispatchEvent(new Event(sessionRecoveryEvent))
                 return {}

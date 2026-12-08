@@ -1,11 +1,13 @@
 import { AxiosHeaders, AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 
 import { tokenGetAsync } from '../../auth'
+import { handleOpportunitiesUnauthorized } from '../../auth/authentication-functions/opportunities-session'
 
 import { createInstance, getAsync, postAsync } from './xhr.functions'
 
 jest.mock('~/config', () => ({
     EnvironmentConfig: {
+        API: { URL: 'https://api.example' },
         LOCAL_SERVICE_OVERRIDES: [],
     },
 }), { virtual: true })
@@ -80,5 +82,31 @@ describe('xhr get request configuration', () => {
                 'https://api.example/v5/terms/term-id',
                 { signal: controller.signal, timeout: 10_000 },
             )
+    })
+})
+
+jest.mock('../../auth/authentication-functions/opportunities-session', () => ({
+    handleOpportunitiesUnauthorized: jest.fn(),
+}))
+
+describe('Opportunities bearer rejection', () => {
+    it.each([
+        [401, 'https://api.example/v6/members', true],
+        [403, 'https://api.example/v6/members', false],
+        [503, 'https://api.example/v6/members', false],
+        [401, 'https://another.example/v6/members', false],
+    ] as const)('handles HTTP %s from %s', async (status, url, unauthorized) => {
+        const rejected = handleOpportunitiesUnauthorized as jest.Mock
+        rejected.mockClear();
+        (tokenGetAsync as jest.Mock).mockResolvedValue({ token: 'current' })
+        const xhr = createInstance()
+        xhr.defaults.adapter = async config => {
+            throw Object.assign(new Error('Request failed'), { response: { config, status } })
+        }
+        await expect(getAsync(url, xhr)).rejects.toBeDefined()
+        if (unauthorized) {
+            expect(rejected)
+                .toHaveBeenCalledWith('Bearer current')
+        } else expect(rejected).not.toHaveBeenCalled()
     })
 })

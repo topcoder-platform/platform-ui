@@ -2,12 +2,14 @@ import { StrictMode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot, Root } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
-import cookies from 'browser-cookies'
 
 import { PlatformApp } from '~/apps/platform'
 
 import { login } from './libs/core/lib/auth/authentication-functions/authentication-url.config'
-import { CookieKeys } from './libs/core/lib/auth/authentication-functions/cookie-keys.enum'
+import {
+    isOpportunitiesGuest,
+    sessionCookie,
+} from './libs/core/lib/auth/authentication-functions/opportunities-session'
 import {
     needsSessionRecovery,
     sessionRecoveryEvent,
@@ -41,7 +43,7 @@ function recoverSession(): void {
 }
 
 window.addEventListener(sessionRecoveryEvent, recoverSession)
-if (needsSessionRecovery(cookies.get(CookieKeys.tcjwt))) {
+if (!isOpportunitiesGuest() && needsSessionRecovery(sessionCookie())) {
     recoverSession()
 } else {
     try {
