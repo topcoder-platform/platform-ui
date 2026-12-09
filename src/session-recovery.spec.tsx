@@ -42,6 +42,7 @@ describe('Platform UI session recovery', () => {
         jest.clearAllMocks()
         window.sessionStorage.clear()
         EnvironmentConfig.ENV = 'dev'
+        EnvironmentConfig.AUTH.ACCOUNTS_APP_CONNECTOR = 'https://accounts-auth0.topcoder-dev.com'
         Object.defineProperty(window, 'location', {
             configurable: true,
             value: { href: 'https://review.topcoder-dev.com/tasks?a=1&b=2#details', replace: mockReplace },
@@ -80,9 +81,12 @@ describe('Platform UI session recovery', () => {
 
     it('recovers an overlong production member session on the original deep link', () => {
         EnvironmentConfig.ENV = 'prod'
+        EnvironmentConfig.AUTH.ACCOUNTS_APP_CONNECTOR = 'https://accounts-auth0.topcoder.com'
         window.location.href = 'https://review.topcoder.com/tasks?project=42#details'
         boot()
         const target = new URL(mockReplace.mock.calls[0][0])
+        expect(target.origin)
+            .toBe('https://accounts-auth0.topcoder.com')
         expect(target.searchParams.get('recoverSession'))
             .toBe('1')
         expect(target.searchParams.get('retUrl'))
