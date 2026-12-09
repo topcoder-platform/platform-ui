@@ -27,7 +27,7 @@ jest.mock('~/config', () => ({
 }), { virtual: true })
 jest.mock('~/libs/core', () => ({
     recordAnalyticsEvent: jest.fn(),
-    useProfileContext: () => ({ profile: { handle: 'coder', userId: 123 } }),
+    useProfileContext: () => ({ initialized: true, profile: { handle: 'coder', userId: 123 } }),
 }), { virtual: true })
 jest.mock('~/libs/cms', () => ({}), { virtual: true })
 jest.mock('~/libs/ui', () => {

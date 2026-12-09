@@ -28,7 +28,7 @@ jest.mock('react-toastify', () => ({
 jest.mock('~/libs/core', () => ({
     authUrlLogin: (url: string): string => url,
     recordAnalyticsEvent: jest.fn(),
-    useProfileContext: () => ({ profile: undefined }),
+    useProfileContext: () => ({ initialized: true, profile: undefined }),
 }), { virtual: true })
 
 jest.mock('~/libs/ui', () => {
@@ -111,7 +111,7 @@ describe('ChallengeDetailsPage registrants', () => {
                 }
             }
 
-            if (typeof key === 'string' && key.startsWith('opportunities:challenge:')) {
+            if (Array.isArray(key) && key[0] === 'opportunities:challenge') {
                 return {
                     data: {
                         description: 'Challenge requirements',
