@@ -26,7 +26,7 @@ function invalidMemberToken(token: string): boolean {
     try {
         const claims = decodeToken(token)
         return !hasVerifiedEmail(claims) || !claims.handle || !Number.isFinite(claims.exp)
-            || claims.exp <= Date.now() / 1000 || !hasCompatibleLifetime(claims)
+            || !hasCompatibleLifetime(claims)
     } catch {
         return true
     }
@@ -78,7 +78,13 @@ export function isOpportunitiesGuest(reloadOnLogout?: boolean, offeredToken?: st
 
 export function handleOpportunitiesUnauthorized(authorization: unknown): void {
     if (typeof authorization !== 'string' || !authorization.startsWith('Bearer ')) return
-    if (signOutOpportunities(authorization.slice(7))) {
+    const token = authorization.slice(7)
+    if (token === sessionCookie() && !invalidMemberToken(token) && decodeToken(token).exp <= Date.now() / 1000) {
+        // A request can outlive its bearer while a tab is suspended. Accounts can still renew this session.
+        return
+    }
+
+    if (signOutOpportunities(token)) {
         showPublicListingForMemberHome()
         if (!sessionCookie()) window.location.reload()
     }
