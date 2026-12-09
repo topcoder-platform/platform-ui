@@ -387,17 +387,26 @@ export const ChallengeDetailsPage: FC = () => {
     const [submissionUploadBusy, setSubmissionUploadBusy] = useState(false)
     const [unregisterConfirmOpen, setUnregisterConfirmOpen] = useState(false)
     const [visibleTerms, setVisibleTerms] = useState<ChallengeTerm[]>([])
-    const challengeResponse: SWRResponse<ChallengeOpportunity, Error> = useSWR(
-        challengeId ? `opportunities:challenge:${challengeId}` : undefined,
+    const memberId = profile?.userId === undefined ? undefined : String(profile.userId)
+    const challengeResponse: SWRResponse<ChallengeOpportunity, Error & { status?: number }> = useSWR(
+        challengeId && profileInitialized ? ['opportunities:challenge', challengeId, memberId] : undefined,
         () => getChallengeOpportunity(challengeId),
         { revalidateOnFocus: false },
     )
-    const challenge = challengeResponse.data
+    const groupAccessDenied = challengeResponse.error?.status === 403
+        && /access to this group/i.test(challengeResponse.error.message)
+    const loginRequired = profileInitialized && !profile
+        && (!!challengeResponse.data?.groups?.length || groupAccessDenied)
+    const challenge = loginRequired ? undefined : challengeResponse.data
+
+    useEffect(() => {
+        if (loginRequired) window.location.replace(authUrlLogin(window.location.href))
+    }, [loginRequired])
+
     const taskChallenge = isTaskChallenge(challenge)
     const developmentChallenge = challenge
         ? challengeCatalogKey(challenge.track) === 'development'
         : false
-    const memberId = profile?.userId === undefined ? undefined : String(profile.userId)
     const registrationResponse: SWRResponse<ChallengeResource | undefined, Error> = useSWR(
         challengeId && challenge && memberId && !taskChallenge
             ? ['opportunities:registration', challengeId, memberId]
@@ -808,7 +817,7 @@ export const ChallengeDetailsPage: FC = () => {
         ])
     }
 
-    if (challengeResponse.isValidating && !challenge) {
+    if (!profileInitialized || loginRequired || (challengeResponse.isValidating && !challenge)) {
         return <div className={styles.loading}><LoadingSpinner /></div>
     }
 
