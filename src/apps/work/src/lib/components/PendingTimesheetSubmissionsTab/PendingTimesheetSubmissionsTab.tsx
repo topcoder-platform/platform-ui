@@ -36,6 +36,7 @@ import {
     showInfoToast,
     showSuccessToast,
 } from '../../utils/toast.utils'
+import { getWorkPeriodRangeError } from '../../utils/work-period-range.utils'
 import { ConfirmationModal } from '../ConfirmationModal'
 import { ErrorMessage } from '../ErrorMessage'
 import { LoadingSpinner } from '../LoadingSpinner'
@@ -48,33 +49,36 @@ import styles from './PendingTimesheetSubmissionsTab.module.scss'
 const noopCheckboxChange = (() => undefined) as (event: Event) => void
 
 const FILTER_DEBOUNCE_MS = 300
-/** The longest period the member's timesheet page can open, which is where the reminder links. */
-const MAX_PERIOD_DAYS = 31
-const DAY_IN_MS = 24 * 60 * 60 * 1000
 
 const columnLabels = [
     'Engagement Name',
     'Assignee',
     'Work Period',
+    'Payment Cycle',
     'Approver',
     'Reminder Sent Date',
 ]
+
+const PAYMENT_CYCLE_LABELS: Record<string, string> = {
+    FORTNIGHTLY: 'Fortnightly',
+    MONTHLY: 'Monthly',
+    WEEKLY: 'Weekly',
+}
+
+function formatPaymentCycle(paymentCycle?: string | null): string {
+    const normalized = String(paymentCycle || '')
+        .trim()
+        .toUpperCase()
+
+    return PAYMENT_CYCLE_LABELS[normalized] || '-'
+}
 
 function getPeriodError(fromDate?: Date, toDate?: Date): string | undefined {
     if (!fromDate || !toDate) {
         return 'Select the work period to view data.'
     }
 
-    if (toDate.getTime() < fromDate.getTime()) {
-        return 'The to date cannot be earlier than the from date.'
-    }
-
-    // Rounded, so a daylight saving change inside the period does not shift the day count.
-    if (Math.round((toDate.getTime() - fromDate.getTime()) / DAY_IN_MS) + 1 > MAX_PERIOD_DAYS) {
-        return `The work period cannot span more than ${MAX_PERIOD_DAYS} days.`
-    }
-
-    return undefined
+    return getWorkPeriodRangeError(fromDate, toDate)
 }
 
 /**
@@ -293,6 +297,7 @@ export const PendingTimesheetSubmissionsTab: FC<PendingTimesheetSubmissionsTabPr
                         workPeriod={formatApprovedTimesheetWorkPeriod(row)}
                     />
                 </td>
+                <td className={styles.noWrap}>{formatPaymentCycle(row.paymentCycle)}</td>
                 <td className={row.approvers.length ? undefined : styles.noApprover}>
                     {formatApprovers(row.approvers)}
                 </td>

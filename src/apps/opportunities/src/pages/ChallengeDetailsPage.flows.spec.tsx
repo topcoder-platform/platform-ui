@@ -37,6 +37,7 @@ let mockProfileInitialized: boolean
 let mockRegistration: { id: string } | undefined
 let mockTabAccessLoading: boolean
 let mockRegistrationRemoved: boolean
+let mockChallengeError: { message: string; status: number } | undefined
 let mockChallenge: Record<string, unknown>
 let mockAiWorkflowRuns: Record<string, Record<string, unknown>[]>
 let mockAiWorkflowRunErrors: Record<string, Error>
@@ -78,7 +79,7 @@ jest.mock('react-toastify', () => ({
 }))
 
 jest.mock('~/libs/core', () => ({
-    authUrlLogin: (url: string): string => url,
+    authUrlLogin: (url: string): string => `/login?retUrl=${encodeURIComponent(url)}`,
     getMemberStatsAsync: jest.fn(),
     recordAnalyticsEvent: jest.fn(),
     useProfileContext: () => ({
@@ -500,6 +501,7 @@ describe('ChallengeDetailsPage member flows', () => {
         mockSubmissionsError = undefined
         mockSubmissionsLoaded = true
         mockWinnerStats = []
+        mockChallengeError = undefined
         mockChallenge = {
             description: 'Challenge requirements',
             id: 'challenge-id',
@@ -531,9 +533,10 @@ describe('ChallengeDetailsPage member flows', () => {
             mockRegistrationRemoved ? undefined : mockRegistration
         ))
         mockUseSWR.mockImplementation((key: unknown) => {
-            if (typeof key === 'string' && key.startsWith('opportunities:challenge:')) {
+            if (Array.isArray(key) && key[0] === 'opportunities:challenge') {
                 return {
-                    ...swrResponse(mockChallenge),
+                    ...swrResponse(mockChallengeError ? undefined : mockChallenge),
+                    error: mockChallengeError,
                     mutate: mockChallengeMutate,
                 }
             }
@@ -997,9 +1000,70 @@ describe('ChallengeDetailsPage member flows', () => {
             .toBe('/opportunities/challenge/challenge-id?tab=registrants')
     })
 
-    it('retains a gated deep link while profile and resource access are resolving', () => {
+    describe('group challenge access', () => {
+        const path = '/opportunities/challenge/challenge-id?tab=forum&topicId=12#post'
+        const href = `https://www.topcoder.com${path}`
+        const groupDenial = { message: "You don't have access to this group!", status: 403 }
+        const originalLocation = window.location
+        const replace = jest.fn()
+
+        beforeAll(() => {
+            Object.defineProperty(window, 'location', { configurable: true, value: { href, replace } })
+        })
+        afterAll(() => {
+            Object.defineProperty(window, 'location', { configurable: true, value: originalLocation })
+        })
+
+        it.each(['group denial', 'grouped payload'])('sends a guest to login on a %s', response => {
+            if (response === 'group denial') mockChallengeError = groupDenial
+            else mockChallenge.groups = ['group-id']
+
+            renderPage(path)
+
+            expect(replace)
+                .toHaveBeenCalledWith(`/login?retUrl=${encodeURIComponent(href)}`)
+            expect(screen.queryByText('Challenge header')).not.toBeInTheDocument()
+            expect(screen.queryByText('Competition not found')).not.toBeInTheDocument()
+            expect(screen.getByRole('status', { name: 'Current route' }))
+                .toHaveTextContent(path)
+        })
+
+        it('shows the grouped challenge when the API grants the signed-in member access', () => {
+            mockProfile = { handle: 'coder', userId: 123 }
+            mockChallenge.groups = ['group-id']
+            renderPage()
+
+            expect(screen.getByText('Challenge header'))
+                .toBeInTheDocument()
+            expect(replace).not.toHaveBeenCalled()
+        })
+
+        it('shows the access error to a signed-in nonmember', () => {
+            mockProfile = { handle: 'coder', userId: 123 }
+            mockChallengeError = groupDenial
+            renderPage()
+
+            expect(screen.getByText('Competition not found'))
+                .toBeInTheDocument()
+            expect(replace).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            { message: 'Challenge not found', status: 404 },
+            { message: "You don't have access to view this challenge", status: 403 },
+        ])('keeps unrelated guest errors on the challenge page ($status)', error => {
+            mockChallengeError = error
+            renderPage()
+
+            expect(screen.getByText('Competition not found'))
+                .toBeInTheDocument()
+            expect(replace).not.toHaveBeenCalled()
+        })
+    })
+
+    it.each([false, true])('retains a gated deep link while checking access (initialized: %s)', initialized => {
         mockProfile = { handle: 'coder', userId: 123 }
-        mockProfileInitialized = false
+        mockProfileInitialized = initialized
         mockTabAccessLoading = true
 
         renderPage('/opportunities/challenge/challenge-id?source=listing&tab=forum#challenge')
@@ -1008,8 +1072,13 @@ describe('ChallengeDetailsPage member flows', () => {
             .toHaveTextContent(
                 '/opportunities/challenge/challenge-id?source=listing&tab=forum#challenge',
             )
-        expect(screen.getByRole('tab', { name: 'Requirements' }))
-            .toHaveAttribute('aria-selected', 'true')
+        if (initialized) {
+            expect(screen.getByRole('tab', { name: 'Requirements' }))
+                .toHaveAttribute('aria-selected', 'true')
+        } else {
+            expect(screen.getByText('Loading'))
+                .toBeInTheDocument()
+        }
     })
 
     it('closes challenge terms immediately while registration is pending', () => {
@@ -3037,8 +3106,9 @@ describe('ChallengeDetailsPage member flows', () => {
             .toHaveTextContent('$400')
         expect(cards[0])
             .toHaveTextContent('7 development wins')
-        expect(cards[0])
-            .toHaveTextContent('1600 rating')
+        expect(within(cards[0])
+            .getByText('1600 rating'))
+            .toHaveClass('ratingYellow')
         expect(within(cards[0])
             .getByRole('link', { name: 'first' }))
             .toHaveAttribute('href', 'https://profiles.topcoder-dev.com/first')
@@ -3064,8 +3134,9 @@ describe('ChallengeDetailsPage member flows', () => {
             .toHaveLength(5)
         expect(fourthRow)
             .toHaveTextContent('4')
-        expect(fourthRow)
-            .toHaveTextContent('1300')
+        expect(within(fourthRow)
+            .getByRole('cell', { name: '1300' }))
+            .toHaveClass('ratingBlue')
         expect(fourthRow)
             .toHaveTextContent('99.088381')
         expect(within(fourthRow as HTMLElement)
@@ -3211,32 +3282,36 @@ describe('ChallengeDetailsPage member flows', () => {
             .toEqual(['4th', '6th', '5th'])
     })
 
-    it('omits ratings from the exact three-winner podium state', () => {
+    it.each([2, 3])('shows each member’s colored rating on a %i-winner Marathon Match podium', count => {
+        const members = [
+            { color: 'ratingGreen', handle: 'first', maxRating: 1100, userId: '1' },
+            { color: 'ratingYellow', handle: 'second', maxRating: 1600, userId: '2' },
+            { color: 'ratingBlue', handle: 'third', maxRating: 1400, userId: '3' },
+        ].slice(0, count)
         mockChallenge = {
             ...mockChallenge,
-            winners: [
-                { handle: 'first', placement: 1, userId: '1' },
-                { handle: 'second', placement: 2, userId: '2' },
-                { handle: 'third', placement: 3, userId: '3' },
-            ],
+            status: 'COMPLETED',
+            track: 'Data Science',
+            type: 'Marathon Match',
+            winners: members.map((member, index) => ({
+                handle: member.handle,
+                placement: index + 1,
+                userId: member.userId,
+            })),
         }
-        mockMemberProfiles = [
-            { handle: 'first', maxRating: 1600, userId: '1' },
-            { handle: 'second', maxRating: 1500, userId: '2' },
-            { handle: 'third', maxRating: 1400, userId: '3' },
-        ]
-        mockWinnerStats = [
-            { handle: 'first', stats: { DEVELOP: { wins: 7 } } },
-            { handle: 'second', stats: { DEVELOP: { wins: 6 } } },
-            { handle: 'third', stats: { DEVELOP: { wins: 5 } } },
-        ]
+        mockMemberProfiles = members
 
         renderPage()
         fireEvent.click(screen.getByRole('tab', { name: 'Winners' }))
 
-        screen.getAllByRole('article')
-            .forEach(card => expect(card)
-                .not.toHaveTextContent('rating'))
+        const cards = screen.getAllByRole('article')
+        expect(cards)
+            .toHaveLength(count)
+        members.forEach((member, index) => {
+            expect(within(cards[index])
+                .getByText(`${member.maxRating} rating`))
+                .toHaveClass(member.color)
+        })
         expect(screen.queryByRole('table', { name: 'Remaining winners' }))
             .not.toBeInTheDocument()
     })

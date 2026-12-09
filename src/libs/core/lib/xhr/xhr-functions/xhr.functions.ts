@@ -11,6 +11,7 @@ import { EnvironmentConfig } from '~/config'
 import type { LocalServiceOverride } from '~/config/environments/global-config.model'
 
 import { tokenGetAsync, TokenModel } from '../../auth'
+import { handleOpportunitiesUnauthorized } from '../../auth/authentication-functions/opportunities-session'
 
 // initialize the global instance when this singleton is loaded
 export const globalInstance: AxiosInstance = createInstance()
@@ -361,6 +362,13 @@ function interceptError(instance: AxiosInstance): void {
 
             if (response?.status && !error.status) {
                 error.status = response.status
+            }
+
+            if (response?.status === 401 && response.config?.url) {
+                const url = toAbsoluteUrl(response.config.url, response.config.baseURL)
+                if (url?.startsWith(`${EnvironmentConfig.API.URL}/`)) {
+                    handleOpportunitiesUnauthorized(response.config.headers?.Authorization)
+                }
             }
 
             const blobHandled = await hydrateErrorFromBlobResponse(

@@ -628,9 +628,9 @@ export const EditAssignmentModal: FC<EditAssignmentModalProps> = (
                 <div className={styles.modalSubtitle}>{props.assignment?.memberHandle || '-'}</div>
 
                 <div className={styles.modalFieldRow}>
+                    {/* No minimum: the start date of an assignment already billing is corrected here too. */}
                     <StartDateTimeInput
                         label='Billing start date *'
-                        minDate={new Date()}
                         onChange={value => {
                             setStartDate(value || undefined)
                             setErrors(previous => ({

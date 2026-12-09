@@ -387,17 +387,26 @@ export const ChallengeDetailsPage: FC = () => {
     const [submissionUploadBusy, setSubmissionUploadBusy] = useState(false)
     const [unregisterConfirmOpen, setUnregisterConfirmOpen] = useState(false)
     const [visibleTerms, setVisibleTerms] = useState<ChallengeTerm[]>([])
-    const challengeResponse: SWRResponse<ChallengeOpportunity, Error> = useSWR(
-        challengeId ? `opportunities:challenge:${challengeId}` : undefined,
+    const memberId = profile?.userId === undefined ? undefined : String(profile.userId)
+    const challengeResponse: SWRResponse<ChallengeOpportunity, Error & { status?: number }> = useSWR(
+        challengeId && profileInitialized ? ['opportunities:challenge', challengeId, memberId] : undefined,
         () => getChallengeOpportunity(challengeId),
         { revalidateOnFocus: false },
     )
-    const challenge = challengeResponse.data
+    const groupAccessDenied = challengeResponse.error?.status === 403
+        && /access to this group/i.test(challengeResponse.error.message)
+    const loginRequired = profileInitialized && !profile
+        && (!!challengeResponse.data?.groups?.length || groupAccessDenied)
+    const challenge = loginRequired ? undefined : challengeResponse.data
+
+    useEffect(() => {
+        if (loginRequired) window.location.replace(authUrlLogin(window.location.href))
+    }, [loginRequired])
+
     const taskChallenge = isTaskChallenge(challenge)
     const developmentChallenge = challenge
         ? challengeCatalogKey(challenge.track) === 'development'
         : false
-    const memberId = profile?.userId === undefined ? undefined : String(profile.userId)
     const registrationResponse: SWRResponse<ChallengeResource | undefined, Error> = useSWR(
         challengeId && challenge && memberId && !taskChallenge
             ? ['opportunities:registration', challengeId, memberId]
@@ -808,7 +817,7 @@ export const ChallengeDetailsPage: FC = () => {
         ])
     }
 
-    if (challengeResponse.isValidating && !challenge) {
+    if (!profileInitialized || loginRequired || (challengeResponse.isValidating && !challenge)) {
         return <div className={styles.loading}><LoadingSpinner /></div>
     }
 
@@ -2444,7 +2453,6 @@ interface WinnerCardProps {
     profile?: MemberProfileSummary
     prize?: ChallengePlacementPrize
     rating?: number
-    showRating: boolean
     trackLabel: string
     wins?: number
     winner: ChallengeWinner
@@ -2559,12 +2567,8 @@ const WinnerCard: FC<WinnerCardProps> = props => {
             />
             <span className={styles.winnerMemberStats}>
                 <span>{`${props.wins ?? '—'} ${props.trackLabel} wins`}</span>
-                {props.showRating && (
-                    <>
-                        <span aria-hidden='true' className={styles.winnerStatsDivider} />
-                        <span>{`${props.rating ?? '—'} rating`}</span>
-                    </>
-                )}
+                <span aria-hidden='true' className={styles.winnerStatsDivider} />
+                <span className={ratingClass(props.rating)}>{`${props.rating ?? '—'} rating`}</span>
             </span>
         </article>
     )
@@ -2755,11 +2759,6 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                 : second.finalScore - first.finalScore
             return scoreDifference || first.placement - second.placement
         })
-    const qualityAssuranceChallenge = ['qa', 'qualityassurance']
-        .includes(challengeCatalogKey(props.challenge.track))
-    const showWinnerRating = qualityAssuranceChallenge
-        || rankedWinners.length === 1
-        || rankedWinners.length > 3
     return (
         <section className={styles.winnersSection}>
             <h2>Winners</h2>
@@ -2775,7 +2774,6 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                                 prize={entry.prize}
                                 profile={entry.profile}
                                 rating={entry.rating}
-                                showRating={showWinnerRating}
                                 trackLabel={trackLabel}
                                 winner={entry.winner}
                                 wins={entry.wins}
@@ -2827,7 +2825,7 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                                                     </div>
                                                 </td>
                                                 <td>{entry.wins ?? '—'}</td>
-                                                <td>{entry.rating ?? '—'}</td>
+                                                <td className={ratingClass(entry.rating)}>{entry.rating ?? '—'}</td>
                                                 <td className={styles.winnerTableScore}>
                                                     {formatMarathonFinalScore(entry.finalScore, '-')}
                                                 </td>

@@ -54,11 +54,13 @@ import {
     ErrorMessage,
     LoadingSpinner,
     Pagination,
+    PaidWorkPeriodsTab,
     PendingTimesheetApprovalsTab,
     PendingTimesheetSubmissionsTab,
     ProjectBillingAccountExpiredNotice,
     ProjectListTabs,
     ProjectStatus,
+    WorkPeriodSummaryTab,
 } from '../../../lib/components'
 import {
     canCreateEngagement,
@@ -84,8 +86,10 @@ type EngagementsPageTab =
     | 'assignments'
     | 'engagements'
     | 'leads'
+    | 'paid-work-periods'
     | 'pending-timesheet-approvals'
     | 'pending-timesheet-submissions'
+    | 'work-period-summary'
 
 const TAB_QUERY_PARAM = 'tab'
 
@@ -94,10 +98,15 @@ const ASSIGNMENTS_TAB: EngagementsPageTab = 'assignments'
 const APPROVED_TIMESHEETS_TAB: EngagementsPageTab = 'approved-timesheets'
 const PENDING_TIMESHEET_APPROVALS_TAB: EngagementsPageTab = 'pending-timesheet-approvals'
 const PENDING_TIMESHEET_SUBMISSIONS_TAB: EngagementsPageTab = 'pending-timesheet-submissions'
+const PAID_WORK_PERIODS_TAB: EngagementsPageTab = 'paid-work-periods'
+const WORK_PERIOD_SUMMARY_TAB: EngagementsPageTab = 'work-period-summary'
 const LEADS_TAB: EngagementsPageTab = ENGAGEMENTS_LEADS_TAB
 
-/** `?tab=timesheets` opens the first timesheet tab the caller can see. */
-const TIMESHEETS_TAB_GROUP = 'timesheets'
+/**
+ * `?tab=work-periods` opens the first Work Periods tab the caller can see. `?tab=timesheets`, its name
+ * before it became Work Periods, still does, so older links keep working.
+ */
+const WORK_PERIODS_TAB_GROUPS = new Set(['timesheets', 'work-periods'])
 
 interface TimesheetSubTab {
     /** Hidden from, and unreachable for, anyone who is not an administrator. */
@@ -106,11 +115,13 @@ interface TimesheetSubTab {
     tab: EngagementsPageTab
 }
 
-/** The tabs grouped under the Timesheets tab, in the order they are shown. */
+/** The tabs grouped under the Work Periods tab, in the order they are shown. */
 const TIMESHEET_SUB_TABS: TimesheetSubTab[] = [
+    { adminOnly: false, label: 'Summary', tab: WORK_PERIOD_SUMMARY_TAB },
     { adminOnly: true, label: 'Pending Timesheet Submissions', tab: PENDING_TIMESHEET_SUBMISSIONS_TAB },
     { adminOnly: true, label: 'Pending Timesheet Approvals', tab: PENDING_TIMESHEET_APPROVALS_TAB },
     { adminOnly: false, label: 'Approved Timesheets', tab: APPROVED_TIMESHEETS_TAB },
+    { adminOnly: false, label: 'Paid Work Periods', tab: PAID_WORK_PERIODS_TAB },
 ]
 
 type EngagementSortField =
@@ -474,7 +485,7 @@ export const EngagementsListPage: FC = () => {
     // The tab lives in the URL so the assignment pages can link straight back to it. Each timesheet
     // tab keeps its own value, so links made before they were grouped still open them.
     const requestedTabParam = searchParams.get(TAB_QUERY_PARAM)
-    const requestedTab = requestedTabParam === TIMESHEETS_TAB_GROUP
+    const requestedTab = requestedTabParam && WORK_PERIODS_TAB_GROUPS.has(requestedTabParam)
         ? defaultTimesheetTab
         : requestedTabParam
     const isTimesheetTab = timesheetSubTabs.some(subTab => subTab.tab === requestedTab)
@@ -495,7 +506,12 @@ export const EngagementsListPage: FC = () => {
     // The pending approvals tab loads its own rows too.
     const isPendingTimesheetApprovalsTab = activeTab === PENDING_TIMESHEET_APPROVALS_TAB
     const isPendingTimesheetSubmissionsTab = activeTab === PENDING_TIMESHEET_SUBMISSIONS_TAB
+    // The work period tabs load their own rows too.
+    const isPaidWorkPeriodsTab = activeTab === PAID_WORK_PERIODS_TAB
+    const isWorkPeriodSummaryTab = activeTab === WORK_PERIOD_SUMMARY_TAB
     const skipsEngagementFetches = isApprovedTimesheetsTab
+        || isPaidWorkPeriodsTab
+        || isWorkPeriodSummaryTab
         || isLeadsTab
         || isPendingTimesheetApprovalsTab
         || isPendingTimesheetSubmissionsTab
@@ -829,13 +845,17 @@ export const EngagementsListPage: FC = () => {
         ? (
             isLeadsTab
                 ? 'Leads'
-                : isApprovedTimesheetsTab
-                    ? 'Approved Timesheets'
-                    : isPendingTimesheetApprovalsTab
-                        ? 'Pending Timesheet Approvals'
-                        : isPendingTimesheetSubmissionsTab
-                            ? 'Pending Timesheet Submissions'
-                            : (isAssignmentsTab ? 'All Assignments' : 'All Engagements')
+                : isWorkPeriodSummaryTab
+                    ? 'Work Period Summary'
+                    : isPaidWorkPeriodsTab
+                        ? 'Paid Work Periods'
+                        : isApprovedTimesheetsTab
+                            ? 'Approved Timesheets'
+                            : isPendingTimesheetApprovalsTab
+                                ? 'Pending Timesheet Approvals'
+                                : isPendingTimesheetSubmissionsTab
+                                    ? 'Pending Timesheet Submissions'
+                                    : (isAssignmentsTab ? 'All Assignments' : 'All Engagements')
         )
         : (
             projectResult.project?.name
@@ -933,7 +953,7 @@ export const EngagementsListPage: FC = () => {
                     role='tab'
                     type='button'
                 >
-                    Timesheets
+                    Work Periods
                 </button>
                 <button
                     aria-selected={isLeadsTab}
@@ -948,7 +968,7 @@ export const EngagementsListPage: FC = () => {
         )
     const timesheetTabs = isTimesheetsGroup
         ? (
-            <div aria-label='Timesheets' className={styles.subTabs} role='tablist'>
+            <div aria-label='Work Periods' className={styles.subTabs} role='tablist'>
                 {timesheetSubTabs.map(subTab => (
                     <button
                         aria-selected={activeTab === subTab.tab}
@@ -1048,6 +1068,34 @@ export const EngagementsListPage: FC = () => {
                 {timesheetTabs}
                 {testProjectsToggle}
                 <PendingTimesheetApprovalsTab excludeTestProjects={hideTestProjects} />
+            </PageWrapper>
+        )
+    }
+
+    if (isWorkPeriodSummaryTab) {
+        return (
+            <PageWrapper
+                pageTitle={pageTitle}
+                breadCrumb={[]}
+            >
+                {pageTabs}
+                {timesheetTabs}
+                {testProjectsToggle}
+                <WorkPeriodSummaryTab excludeTestProjects={hideTestProjects} />
+            </PageWrapper>
+        )
+    }
+
+    if (isPaidWorkPeriodsTab) {
+        return (
+            <PageWrapper
+                pageTitle={pageTitle}
+                breadCrumb={[]}
+            >
+                {pageTabs}
+                {timesheetTabs}
+                {testProjectsToggle}
+                <PaidWorkPeriodsTab excludeTestProjects={hideTestProjects} />
             </PageWrapper>
         )
     }

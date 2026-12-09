@@ -78,7 +78,7 @@ describe('ChallengeDetailHeader actions and presentation', () => {
             .toHaveAttribute('href', '/opportunities/competitions?search=Probability')
     })
 
-    it('expands and collapses the labels after the first eight distinct tags and skills', () => {
+    function renderFourteenLabels(): void {
         render(
             <MemoryRouter>
                 <ChallengeDetailHeader
@@ -94,6 +94,10 @@ describe('ChallengeDetailHeader actions and presentation', () => {
                 />
             </MemoryRouter>,
         )
+    }
+
+    it('expands and collapses the labels after the first eight distinct tags and skills on mobile', () => {
+        renderFourteenLabels()
         const toggle = screen.getByRole('button', { name: 'Show all tags' })
         expect(toggle)
             .toHaveTextContent('+6')
@@ -109,6 +113,40 @@ describe('ChallengeDetailHeader actions and presentation', () => {
         expect(toggle)
             .toHaveAttribute('aria-expanded', 'false')
         expect(screen.queryByRole('link', { name: 'Skill 13' })).not.toBeInTheDocument()
+    })
+
+    it('reserves room for the desktop overflow count and reveals all labels when they fit', () => {
+        renderFourteenLabels()
+        const row = screen.getByRole('button', { name: 'Show all tags' }).parentElement!
+        const counter = row.querySelector('span')!
+        const rect = row.getBoundingClientRect()
+        row.style.columnGap = '8px'
+        const rowSize = jest.spyOn(row, 'getBoundingClientRect')
+            .mockReturnValue({ ...rect, width: 200 })
+        row.querySelectorAll('a')
+            .forEach(link => jest.spyOn(link, 'getBoundingClientRect')
+                .mockReturnValue({ ...rect, width: 60 }))
+        jest.spyOn(counter, 'offsetHeight', 'get')
+            .mockReturnValue(20)
+        jest.spyOn(counter, 'getBoundingClientRect')
+            .mockReturnValue({ ...rect, width: 24 })
+
+        fireEvent(window, new Event('resize'))
+        expect(within(row)
+            .getAllByRole('link'))
+            .toHaveLength(2)
+        expect(within(row)
+            .getByRole('button', { name: 'Show all tags' }))
+            .toHaveTextContent('+12')
+
+        rowSize.mockReturnValue({ ...rect, width: 944 })
+        fireEvent(window, new Event('resize'))
+        expect(within(row)
+            .getAllByRole('link'))
+            .toHaveLength(14)
+        expect(within(row)
+            .queryByRole('button'))
+            .not.toBeInTheDocument()
     })
 
     it('shows authored design tags alongside standardized skills', () => {
