@@ -22,12 +22,23 @@ aws s3api list-object-versions --bucket "$SITE_BUCKET" --prefix index.html \
 
 For a regional outage, the incident commander and data owners must verify recoverable copies, keys, identity settings and dependencies in the proposed recovery region before directing traffic there. Regional failover capability and achieved recovery times require a recorded exercise.
 
-## Audit evidence outstanding
+## Proposed recovery objectives
 
-An approved recovery time objective (RTO), recovery point objective (RPO), retention settings and a dated restore exercise are needed to assess this procedure. Link the service owner’s approved objectives and the latest recovery receipt in the restricted audit record. An image deployment or passing health check alone cannot establish data recoverability.
+**RTO 1 hour. RPO one known-good published release.** Measure the interval from loss of service until restored HTML resolves its hashed assets and a designated signed-in route succeeds. Resolve the recovery point to the object versions in the deployment receipt.
+
+These are engineering targets for owner review. A timed exercise is required to establish achieved recovery.
+
+## Evidence reviewed
+
+Read-only production inventory at 05:43 UTC on 10 December 2026. S3 versioning was enabled on the configured production site bucket. Prior versions existed for index.html, gigs/index.html and asset-manifest.json. The inventory establishes rollback material. The exercise must also check the corresponding assets, browser configuration and CloudFront response.
+
+## Restore exercise and acceptance
+
+Record the exercise date, cutoff, selected recovery point, elapsed recovery time, measured data loss, validation result and service-owner decision. The reviewed records did not establish a completed service-level restore exercise or an approved RTO or RPO. Retain the restore transcript and approval in the restricted audit case.
 
 ## References and evidence
 
 - [deploy/README.md](../deploy/README.md) · [deploy/site.py](../deploy/site.py) · [src/index.tsx](../src/index.tsx)
 - [Deployment and rollback](runbook-10-deployment-rollback.md)
 - [Restricted infrastructure evidence](https://github.com/topcoder-platform/v6-services-iac/blob/dee28e8a34b08f5c049c863f49560f96f01b7ae7/services/platform-ui/deploy/prod-first-release.json)
+- [Restricted S3 object versions](https://us-east-1.console.aws.amazon.com/s3/home?region=us-east-1)
