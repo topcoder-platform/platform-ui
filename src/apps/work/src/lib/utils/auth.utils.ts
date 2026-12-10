@@ -48,10 +48,6 @@ export async function refreshAuthTokenAsync(): Promise<TokenModel | undefined> {
 }
 
 export async function getAuthTokenAsync(): Promise<TokenModel | undefined> {
-    if (storedAuthToken?.token) {
-        return storedAuthToken
-    }
-
     return refreshAuthTokenAsync()
 }
 

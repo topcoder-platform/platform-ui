@@ -89,6 +89,25 @@ describe('browser session verification', () => {
         }
     })
 
+    it('shares renewal across requests and schedules one timer for the replacement', async () => {
+        const claims = { email_verified: true, exp: Date.now() / 1000 + 86400 };
+        (decodeToken as jest.Mock).mockReturnValue(claims)
+        await Promise.all([initializeAsync(), initializeAsync(), initializeAsync()])
+        expect(getFreshToken)
+            .toHaveBeenCalledTimes(1)
+        expect(jest.getTimerCount())
+            .toBe(1);
+        (getFreshToken as jest.Mock).mockResolvedValue('replacement')
+        jest.advanceTimersByTime((86400 - 55) * 1000)
+        claims.exp += 86400
+        expect(await initializeAsync())
+            .toBe('replacement')
+        expect(getFreshToken)
+            .toHaveBeenCalledTimes(2)
+        expect(jest.getTimerCount())
+            .toBe(1)
+    })
+
     it('treats malformed tokens as signed out', async () => {
         (decodeToken as jest.Mock).mockImplementation(() => { throw new Error('invalid token') })
         expect(await initializeAsync())
