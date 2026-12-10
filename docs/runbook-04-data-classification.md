@@ -1,5 +1,11 @@
 # platform-ui — Data flow and classification
 
+## Personally identifiable information (PII)
+
+**Browser profile and workforce data.** Depending on the signed-in user and route, the browser receives or renders names, handles, member IDs, email, phone numbers, street addresses and profile photos. Engagement applications also handle CV uploads and résumé links. Treat form state, network traces, screenshots and downloaded documents as PII-bearing when they contain these fields. [user-profile.model.ts](../src/libs/core/lib/profile/user-profile.model.ts) · [CvUploadField.tsx](../src/apps/engagements/src/pages/application-form/components/CvUploadField.tsx) · [Application.model.ts](../src/apps/engagements/src/lib/models/Application.model.ts)
+
+**Wallet and delivery boundaries.** The Wallet view handles member-linked balances, withdrawal method type, tax-form setup and identity-verification status. Domain APIs and upload destinations govern access to the records and files. Keep these values out of public static bundles, browser configuration and shared diagnostic captures. [WalletDetails.ts](../src/apps/wallet/src/lib/models/WalletDetails.ts) · [README.md](../deploy/README.md)
+
 ## Data in motion
 
 CloudFront serves the HTML entry point and its hashed JavaScript and CSS dependencies. The router selects the requested sub-application and initializes its session. The browser requests data from the owning APIs. Route visibility guides navigation, while each API enforces permission on its own resources.
