@@ -49,14 +49,13 @@ let mockForumTopics: {
     sourceTotalCount: number
     truncated: boolean
 } | undefined
-let mockProjectResults: Record<string, unknown>[]
+let mockWinners: Record<string, unknown>[]
 let mockPreviewSubmissions: Record<string, unknown>[]
 let mockRegistrants: Record<string, unknown>[]
 let mockReviewSummations: Record<string, unknown>[]
 let mockSubmissions: Record<string, unknown>[]
 let mockSubmissionsError: Error | undefined
 let mockSubmissionsLoaded: boolean
-let mockWinnerStats: Record<string, unknown>[]
 const challengeDetailStyles = readFileSync(`${__dirname}/ChallengeDetailsPage.module.scss`, 'utf8')
 
 jest.mock('../assets/winner-card-medal-1.svg', () => 'winner-card-medal-1')
@@ -80,7 +79,6 @@ jest.mock('react-toastify', () => ({
 
 jest.mock('~/libs/core', () => ({
     authUrlLogin: (url: string): string => `/login?retUrl=${encodeURIComponent(url)}`,
-    getMemberStatsAsync: jest.fn(),
     recordAnalyticsEvent: jest.fn(),
     useProfileContext: () => ({
         initialized: mockProfileInitialized,
@@ -263,7 +261,6 @@ jest.mock('../services', () => ({
     getAllChallengeSubmissions: jest.fn(),
     getChallengeAiReviewConfig: jest.fn(),
     getChallengeOpportunity: jest.fn(),
-    getChallengeProjectResults: jest.fn(),
     getChallengeRegistration: jest.fn(),
     getChallengeReviewSummations: jest.fn(),
     getChallengeSubmissionAiWorkflowRuns: jest.fn(),
@@ -271,6 +268,7 @@ jest.mock('../services', () => ({
     getChallengeSubmissionPreviews: jest.fn(),
     getChallengeSubmissions: jest.fn(),
     getChallengeSubmitters: jest.fn(),
+    getChallengeWinnerDetails: jest.fn(),
     getMemberProfilesByUserIds: jest.fn(),
     registerForChallenge: (...args: unknown[]) => mockRegister(...args),
     unregisterFromChallenge: (...args: unknown[]) => mockUnregister(...args),
@@ -294,16 +292,6 @@ jest.mock('../utils', () => ({
     challengeTrackLabel: (track?: string): string => (
         track?.replace(/[^a-z]/gi, '')
             .toLowerCase() === 'qualityassurance' ? 'QA' : track ?? 'challenge'
-    ),
-    challengeTrackWins: (stats?: {
-        DEVELOP?: { wins?: number }
-        QA?: { wins?: number }
-        wins?: number
-    }, track?: string): number | undefined => (
-        track?.replace(/[^a-z]/gi, '')
-            .toLowerCase() === 'qualityassurance'
-            ? stats?.QA?.wins ?? stats?.wins
-            : stats?.DEVELOP?.wins ?? stats?.wins
     ),
     isMarathonMatchChallenge: (challenge: { type?: string }): boolean => challenge.type === 'Marathon Match',
     isTaskChallenge: (challenge?: {
@@ -383,21 +371,7 @@ jest.mock('../utils', () => ({
         workflowId: string,
     ): string => `https://review.topcoder-dev.com/active-challenges/${challengeId}`
         + `/reviews/${submissionId}?workflowId=${workflowId}`,
-    winnerFinalScore: (
-        winner: { placement?: number; userId?: string },
-        projectResults: Array<{ finalScore?: number; placement?: number; userId?: string }>,
-        reviewSummations: Array<{
-            aggregateScore?: number
-            isFinal?: boolean
-            memberId?: string
-            submitterId?: string
-        }> = [],
-    ): number | undefined => reviewSummations.find(summation => (
-        summation.isFinal
-        && [summation.memberId, summation.submitterId].includes(winner.userId)
-    ))?.aggregateScore ?? projectResults.find(result => (
-        result.userId === winner.userId && result.placement === winner.placement
-    ))?.finalScore,
+
 }))
 
 function swrResponse(data: unknown): Record<string, unknown> {
@@ -493,14 +467,13 @@ describe('ChallengeDetailsPage member flows', () => {
         mockMemberResource = undefined
         mockMySubmissionCount = undefined
         mockForumTopics = undefined
-        mockProjectResults = []
+        mockWinners = []
         mockPreviewSubmissions = []
         mockRegistrants = []
         mockReviewSummations = []
         mockSubmissions = []
         mockSubmissionsError = undefined
         mockSubmissionsLoaded = true
-        mockWinnerStats = []
         mockChallengeError = undefined
         mockChallenge = {
             description: 'Challenge requirements',
@@ -605,16 +578,13 @@ describe('ChallengeDetailsPage member flows', () => {
                 return swrResponse(mockMemberProfiles)
             }
 
-            if (Array.isArray(key) && key[0] === 'opportunities:winner-member-profiles') {
-                return swrResponse(mockMemberProfiles)
-            }
-
-            if (Array.isArray(key) && key[0] === 'opportunities:winner-member-stats') {
-                return swrResponse(mockWinnerStats)
-            }
-
-            if (Array.isArray(key) && key[0] === 'opportunities:winner-project-results') {
-                return swrResponse(mockProjectResults)
+            if (Array.isArray(key) && key[0] === 'opportunities:winner-details') {
+                return swrResponse({
+                    showFinalScores: !!mockProfile,
+                    status: mockChallenge.status,
+                    track: mockChallenge.track,
+                    winners: mockWinners,
+                })
             }
 
             return swrResponse(undefined)
@@ -3068,27 +3038,20 @@ describe('ChallengeDetailsPage member flows', () => {
                 { handle: 'third-fallback', placement: 3, userId: '3' },
             ],
         }
-        mockMemberProfiles = [
+        mockWinners = [
             {
+                finalScore: 99.797812,
                 handle: 'first',
-                maxRating: 1600,
                 photoURL: 'https://images.example/first.png',
+                placement: 1,
+                prize: { type: 'USD', value: 400 },
+                rating: 1600,
                 userId: '1',
+                wins: 7,
             },
-            { handle: 'second', maxRating: 1500, userId: '2' },
-            { handle: 'third', maxRating: 1400, userId: '3' },
-            { handle: 'fourth', maxRating: 1300, userId: '4' },
-        ]
-        mockWinnerStats = [
-            { handle: 'first', stats: { DEVELOP: { wins: 7 }, wins: 9 } },
-            { handle: 'second', stats: { DEVELOP: { wins: 6 }, wins: 8 } },
-            { handle: 'third', stats: { DEVELOP: { wins: 5 }, wins: 7 } },
-            { handle: 'fourth', stats: { DEVELOP: { wins: 4 }, wins: 6 } },
-        ]
-        mockProjectResults = [
-            { finalScore: 99.797812, placement: 1, userId: '1' },
-            { finalScore: 99.313994, placement: 2, userId: '2' },
-            { finalScore: 99.088381, placement: 4, userId: '4' },
+            { finalScore: 99.313994, handle: 'second', placement: 2, rating: 1500, userId: '2', wins: 6 },
+            { handle: 'third', placement: 3, rating: 1400, userId: '3', wins: 5 },
+            { finalScore: 99.088381, handle: 'fourth', placement: 4, rating: 1300, userId: '4', wins: 4 },
         ]
 
         renderPage()
@@ -3144,58 +3107,6 @@ describe('ChallengeDetailsPage member flows', () => {
             .toBeInTheDocument()
     })
 
-    it('uses an exact-member final summation when a Marathon project result contains zero', () => {
-        mockProfile = { handle: 'viewer', userId: 123 }
-        mockChallenge = {
-            ...mockChallenge,
-            phases: [{
-                isOpen: false,
-                name: 'Review',
-                scheduledStartDate: '2026-06-04T09:30:00.000Z',
-            }],
-            status: 'COMPLETED',
-            type: 'Marathon Match',
-            winners: [{ handle: 'winner', placement: 1, userId: '42' }],
-        }
-        mockProjectResults = [{ finalScore: 0, placement: 1, userId: '42' }]
-        mockReviewSummations = [{
-            aggregateScore: 100,
-            isFinal: true,
-            submitterId: '42',
-        }]
-
-        renderPage()
-        fireEvent.click(screen.getByRole('tab', { name: 'Winners' }))
-
-        expect(screen.getByRole('article'))
-            .toHaveTextContent('with a final score of 100')
-        expect(screen.getByRole('article'))
-            .not.toHaveTextContent('with a final score of 0')
-    })
-
-    it('shows a completed Design winner score from its final review summation', () => {
-        mockProfile = { handle: 'viewer', userId: 123 }
-        mockChallenge = {
-            ...mockChallenge,
-            status: 'COMPLETED',
-            track: 'Design',
-            type: 'Challenge',
-            winners: [{ handle: 'winner', placement: 1, userId: '42' }],
-        }
-        mockProjectResults = []
-        mockReviewSummations = [{
-            aggregateScore: 99.75,
-            isFinal: true,
-            submitterId: '42',
-        }]
-
-        renderPage()
-        fireEvent.click(screen.getByRole('tab', { name: 'Winners' }))
-
-        expect(screen.getByRole('article'))
-            .toHaveTextContent('with a final score of 99.75')
-    })
-
     it('shows zero final scores on every podium card when completed results have no score', () => {
         mockProfile = { handle: 'viewer', userId: 123 }
         mockChallenge = {
@@ -3207,9 +3118,10 @@ describe('ChallengeDetailsPage member flows', () => {
                 { handle: 'third', placement: 3, userId: '3' },
             ],
         }
-        mockProjectResults = [
-            { finalScore: 0, placement: 1, userId: '1' },
-            { finalScore: 0, placement: 2, userId: '2' },
+        mockWinners = [
+            { finalScore: 0, handle: 'first', placement: 1, userId: '1' },
+            { finalScore: 0, handle: 'second', placement: 2, userId: '2' },
+            { handle: 'third', placement: 3, userId: '3' },
         ]
 
         renderPage()
@@ -3233,14 +3145,14 @@ describe('ChallengeDetailsPage member flows', () => {
                 userId: String(index + 1),
             })),
         }
-        mockProjectResults = [
+        mockWinners = [
             { finalScore: 99.797812, placement: 1, userId: '1' },
             { finalScore: 90, placement: 2, userId: '2' },
             { finalScore: 80, placement: 3, userId: '3' },
             { finalScore: 10, placement: 4, userId: '4' },
             { finalScore: 70.123456789, placement: 5, userId: '5' },
             { finalScore: 70.123456788, placement: 6, userId: '6' },
-        ]
+        ].map(row => ({ ...row, handle: `winner-${row.userId}` }))
 
         renderPage()
         fireEvent.click(screen.getByRole('tab', { name: 'Winners' }))
@@ -3299,7 +3211,7 @@ describe('ChallengeDetailsPage member flows', () => {
                 userId: member.userId,
             })),
         }
-        mockMemberProfiles = members
+        mockWinners = members.map((m, i) => ({ ...m, placement: i + 1, rating: m.maxRating }))
 
         renderPage()
         fireEvent.click(screen.getByRole('tab', { name: 'Winners' }))
@@ -3325,13 +3237,9 @@ describe('ChallengeDetailsPage member flows', () => {
                 { handle: 'second', placement: 2, userId: '2' },
             ],
         }
-        mockMemberProfiles = [
-            { handle: 'first', maxRating: 1600, userId: '1' },
-            { handle: 'second', maxRating: 1500, userId: '2' },
-        ]
-        mockWinnerStats = [
-            { handle: 'first', stats: { QA: { wins: 17 } } },
-            { handle: 'second', stats: { QA: { wins: 8 } } },
+        mockWinners = [
+            { handle: 'first', placement: 1, rating: 1600, userId: '1', wins: 17 },
+            { handle: 'second', placement: 2, rating: 1500, userId: '2', wins: 8 },
         ]
 
         renderPage()
@@ -3355,8 +3263,7 @@ describe('ChallengeDetailsPage member flows', () => {
             ...mockChallenge,
             winners: [{ handle: 'first', placement: 1, userId: '1' }],
         }
-        mockMemberProfiles = [{ handle: 'first', maxRating: 1600, userId: '1' }]
-        mockWinnerStats = [{ handle: 'first', stats: { DEVELOP: { wins: 7 } } }]
+        mockWinners = [{ handle: 'first', placement: 1, rating: 1600, userId: '1', wins: 7 }]
 
         renderPage()
         fireEvent.click(screen.getByRole('tab', { name: 'Winners' }))

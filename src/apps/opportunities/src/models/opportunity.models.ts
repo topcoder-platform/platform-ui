@@ -174,6 +174,24 @@ export interface ChallengeOpportunity {
     }>
 }
 
+export interface ChallengeWinnerDetail {
+    finalScore?: number
+    handle: string
+    photoURL?: string
+    placement: number
+    prize?: { type?: string, value: number }
+    rating?: number
+    userId: string
+    wins?: number
+}
+
+export interface ChallengeWinnerDetails {
+    showFinalScores: boolean
+    status: string
+    track: string
+    winners: ChallengeWinnerDetail[]
+}
+
 export interface ChallengeResource {
     challengeId?: string
     created?: string

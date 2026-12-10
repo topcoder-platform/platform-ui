@@ -29,6 +29,7 @@ import {
     getChallengeRegistration,
     getChallengeSubmitterTermsDetails,
     getChallengeSubmitters,
+    getChallengeWinnerDetails,
     getChallengeTermDocuSignUrl,
     getChallengeTermDetails,
     getMyWorkCounts,
@@ -1698,6 +1699,18 @@ describe('opportunities service normalization', () => {
             .toHaveBeenCalledWith(
                 'https://api.example/v6/reviewSummations?challengeId=challenge&page=2&perPage=500',
             )
+    })
+
+    it('loads the entire Winners tab with one challenge-scoped request', async () => {
+        const get = xhrGetAsync as jest.MockedFunction<typeof xhrGetAsync>
+        const response = { showFinalScores: false, status: 'ACTIVE', track: 'Development', winners: [] }
+        get.mockResolvedValueOnce(response)
+        await expect(getChallengeWinnerDetails('challenge'))
+            .resolves.toEqual(response)
+        expect(get)
+            .toHaveBeenCalledTimes(1)
+        expect(get)
+            .toHaveBeenCalledWith('https://api.example/v6/challenges/challenge/winner-details')
     })
 
     it('loads every authorized canonical winner-result page from Review API', async () => {

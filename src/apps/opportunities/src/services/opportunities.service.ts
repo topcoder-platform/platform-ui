@@ -24,6 +24,7 @@ import {
     ChallengeSubmissionAiWorkflowRun,
     ChallengeSubmissionType,
     ChallengeTerm,
+    ChallengeWinnerDetails,
     CopilotOpportunity,
     EngagementOpportunity,
     OpportunityCellSummary,
@@ -1648,24 +1649,9 @@ export async function getAllChallengeSubmissions(
     return { items, page: 1, perPage: items.length, total: items.length, totalPages: 1 }
 }
 
-/**
- * Loads each winner's latest submission for final scores absent from project results.
- * Requests are batched and member-scoped so large challenge lists cannot hide winners.
- *
- * @param challengeId challenge UUID.
- * @param memberIds winner member IDs from Challenge API.
- * @returns latest submissions visible to the caller.
- * @throws Propagates Review API authorization and network errors.
- */
-export async function getChallengeWinnerSubmissions(
-    challengeId: string,
-    memberIds: string[],
-): Promise<ChallengeSubmission[]> {
-    const pages = await loadPagesInBatches(
-        memberIds.map((_id, index) => index),
-        async index => (await getChallengeSubmissions(challengeId, 1, 1, memberIds[index])).items,
-    )
-    return pages.flat()
+/** Load the released winner cards and scores visible to the current viewer. */
+export function getChallengeWinnerDetails(challengeId: string): Promise<ChallengeWinnerDetails> {
+    return xhrGetAsync<ChallengeWinnerDetails>(`${V6_URL}/challenges/${encodeURIComponent(challengeId)}/winner-details`)
 }
 
 /**

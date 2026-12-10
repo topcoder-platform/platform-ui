@@ -23,11 +23,9 @@ import useSWR, { SWRResponse } from 'swr'
 
 import {
     authUrlLogin,
-    getMemberStatsAsync,
     ProfileContextData,
     recordAnalyticsEvent,
     useProfileContext,
-    UserStats,
 } from '~/libs/core'
 import { ConfirmModal, IconOutline, LoadingSpinner, Tooltip } from '~/libs/ui'
 
@@ -52,18 +50,17 @@ import { MemberAvatar } from '../components/MemberAvatar'
 import { SubmissionAiReviewDetails } from '../components/SubmissionAiReviewDetails'
 import {
     challengeCatalogKey,
-    ChallengePlacementPrize,
-    challengePlacementPrizes,
     challengeSubmissionIsOpen,
 } from '../components/challenge-card.utils'
 import {
     ChallengeAiReviewConfig,
     ChallengeOpportunity,
-    ChallengeProjectResult,
     ChallengeResource,
     ChallengeReviewSummation,
     ChallengeSubmission,
     ChallengeTerm,
+    ChallengeWinnerDetail,
+    ChallengeWinnerDetails,
     ForumTopicCollection,
     MemberProfileSummary,
     OpportunityPage,
@@ -76,14 +73,13 @@ import {
     getChallengeForumTopics,
     getChallengeMemberResource,
     getChallengeOpportunity,
-    getChallengeProjectResults,
     getChallengeRegistration,
     getChallengeReviewSummations,
     getChallengeSubmissionDownloadUrl,
     getChallengeSubmissionPreviews,
     getChallengeSubmissions,
     getChallengeSubmitters,
-    getChallengeWinnerSubmissions,
+    getChallengeWinnerDetails,
     getMemberProfilesByUserIds,
     registerForChallenge,
     unregisterFromChallenge,
@@ -92,7 +88,6 @@ import {
     attachMarathonReviewSummations,
     challengeReviewAppUrl,
     challengeTrackLabel,
-    challengeTrackWins,
     formatMarathonFinalScore,
     formatMarathonScore,
     isMarathonMatchChallenge,
@@ -105,7 +100,6 @@ import {
     marathonSubmissionTestProgress,
     memberProfileUrl,
     shouldShowFinalSubmissionScores,
-    winnerFinalScore,
 } from '../utils'
 import {
     ChallengeDetailTab,
@@ -1046,7 +1040,7 @@ const ChallengeTabContent: FC<ChallengeTabContentProps> = props => {
         )
     }
 
-    return <WinnersTab challenge={props.challenge} memberId={props.memberId} />
+    return <WinnersTab challengeId={props.challenge.id} memberId={props.memberId} />
 }
 
 /**
@@ -2440,52 +2434,10 @@ const ForumTab: FC<{
     )
 }
 
-type ChallengeWinner = NonNullable<ChallengeOpportunity['winners']>[number]
-
-interface WinnerStatsEntry {
-    handle: string
-    stats?: UserStats
-}
-
 interface WinnerCardProps {
-    finalScore?: number
-    placement: number
-    profile?: MemberProfileSummary
-    prize?: ChallengePlacementPrize
-    rating?: number
+    showFinalScores: boolean
     trackLabel: string
-    wins?: number
-    winner: ChallengeWinner
-}
-
-/**
- * Normalizes a member handle for stats-result lookup.
- *
- * @param handle public Topcoder handle.
- * @returns trimmed lowercase key.
- * @throws Does not throw.
- */
-function memberHandleKey(handle: string): string {
-    return handle.trim()
-        .toLowerCase()
-}
-
-/**
- * Loads public member stats independently so one missing profile cannot hide
- * the remaining winner cards.
- *
- * @param handles deduplicated public handles.
- * @returns one result per requested handle, with failed lookups left empty.
- * @throws Does not throw; individual Members API failures are isolated.
- */
-async function getWinnerMemberStats(handles: string[]): Promise<WinnerStatsEntry[]> {
-    return Promise.all(handles.map(async handle => {
-        try {
-            return { handle, stats: await getMemberStatsAsync(handle) }
-        } catch {
-            return { handle }
-        }
-    }))
+    winner: ChallengeWinnerDetail
 }
 
 /**
@@ -2511,7 +2463,7 @@ function placementLabel(placement: number): string {
  * @returns USD, point, or typed reward label; an em dash when unavailable.
  * @throws Does not throw.
  */
-function winnerPrizeLabel(prize?: ChallengePlacementPrize): string {
+function winnerPrizeLabel(prize?: ChallengeWinnerDetail['prize']): string {
     if (!prize) return '—'
     const type = prize.type?.trim()
         .toUpperCase()
@@ -2530,22 +2482,23 @@ function winnerPrizeLabel(prize?: ChallengePlacementPrize): string {
  * @throws Does not throw; unavailable prizes use an em dash.
  */
 const WinnerCard: FC<WinnerCardProps> = props => {
+    const winner = props.winner
     const medals = [medal1, medal2, medal3]
-    const handle = props.profile?.handle ?? props.winner.handle ?? props.winner.userId ?? 'Member'
-    const medal = medals[props.placement - 1]
-    const placeClass = props.placement <= 3
-        ? styles[`place${props.placement}`]
+    const handle = winner.handle || winner.userId
+    const medal = medals[winner.placement - 1]
+    const placeClass = winner.placement <= 3
+        ? styles[`place${winner.placement}`]
         : styles.otherPlace
-    const finalScore = props.finalScore === undefined
+    const finalScore = !props.showFinalScores
         ? undefined
-        : formatMarathonFinalScore(props.finalScore, '')
-    const stackedScore = props.placement === 1 && (finalScore?.length ?? 0) > 8
+        : formatMarathonFinalScore(winner.finalScore ?? 0, '')
+    const stackedScore = winner.placement === 1 && (finalScore?.length ?? 0) > 8
     return (
         <article className={`${styles.winnerCard} ${placeClass}`}>
             <span aria-hidden='true' className={styles.winnerMedal}>
-                {medal ? <img alt='' src={medal} /> : props.placement}
+                {medal ? <img alt='' src={medal} /> : winner.placement}
             </span>
-            <strong className={styles.winnerPlacement}>{placementLabel(props.placement)}</strong>
+            <strong className={styles.winnerPlacement}>{placementLabel(winner.placement)}</strong>
             {finalScore !== undefined && (
                 <span className={`${styles.winnerScore} ${stackedScore ? styles.winnerScoreStacked : ''}`}>
                     with a final score of
@@ -2553,22 +2506,22 @@ const WinnerCard: FC<WinnerCardProps> = props => {
                     <strong>{finalScore}</strong>
                 </span>
             )}
-            {props.prize && (
+            {winner.prize && (
                 <span className={styles.winnerPrize}>
-                    {winnerPrizeLabel(props.prize)}
+                    {winnerPrizeLabel(winner.prize)}
                 </span>
             )}
             <span className={styles.winnerDivider} />
             <MemberHandle
                 handle={handle}
-                link={!!props.profile?.handle || !!props.winner.handle}
-                profile={props.profile}
-                rating={props.rating}
+                link={!!winner.handle}
+                profile={winner}
+                rating={winner.rating}
             />
             <span className={styles.winnerMemberStats}>
-                <span>{`${props.wins ?? '—'} ${props.trackLabel} wins`}</span>
+                <span>{`${winner.wins ?? '—'} ${props.trackLabel} wins`}</span>
                 <span aria-hidden='true' className={styles.winnerStatsDivider} />
-                <span className={ratingClass(props.rating)}>{`${props.rating ?? '—'} rating`}</span>
+                <span className={ratingClass(winner.rating)}>{`${winner.rating ?? '—'} rating`}</span>
             </span>
         </article>
     )
@@ -2583,12 +2536,12 @@ interface WinnerEmptyState {
  * Resolves winner copy from the challenge lifecycle so terminal or unpublished
  * challenges are not described as ongoing.
  *
- * @param challenge Challenge API detail response without published winners.
+ * @param challengeStatus lifecycle status from the winner details response.
  * @returns lifecycle-specific winner empty-state title and explanation.
  * @throws Does not throw; unknown active statuses retain the ongoing message.
  */
-function winnerEmptyState(challenge: ChallengeOpportunity): WinnerEmptyState {
-    const status = challengeCatalogKey(challenge.status)
+function winnerEmptyState(challengeStatus: string): WinnerEmptyState {
+    const status = challengeCatalogKey(challengeStatus)
     if (status.startsWith('cancelled') || status.startsWith('canceled')) {
         return {
             text: 'No winners were selected for this challenge.',
@@ -2613,83 +2566,25 @@ function winnerEmptyState(challenge: ChallengeOpportunity): WinnerEmptyState {
  * Renders challenge winners once present in the Challenge API response.
  *
  * @param props challenge with winner and prize data, plus the optional viewer ID.
- * Enriches scores from results, summations, and latest winner submissions (including AI-only).
+ * Loads the viewer-specific winner details when the tab opens.
  * @returns winner podium or ongoing-challenge empty state.
  * @throws Does not throw; optional enrichment failures preserve winner rows.
  */
-const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = props => {
-    const winners = props.challenge.winners
+const WinnersTab: FC<{ challengeId: string, memberId?: string }> = props => {
     const [scoreSortOrder, setScoreSortOrder] = useState<'asc' | 'desc'>('desc')
-    const winnerMemberIds = useMemo(
-        () => Array.from(new Set((winners ?? [])
-            .map(winner => String(winner.userId ?? '')
-                .trim())
-            .filter(Boolean))),
-        [winners],
-    )
-    const profileResponse: SWRResponse<MemberProfileSummary[], Error> = useSWR(
-        winnerMemberIds.length
-            ? ['opportunities:winner-member-profiles', ...winnerMemberIds]
-            : undefined,
-        () => getMemberProfilesByUserIds(winnerMemberIds),
+    const response: SWRResponse<ChallengeWinnerDetails, Error> = useSWR(
+        ['opportunities:winner-details', props.challengeId, props.memberId ?? 'public'],
+        () => getChallengeWinnerDetails(props.challengeId),
         { revalidateOnFocus: false },
     )
-    const profilesById = useMemo(
-        () => memberProfilesById(profileResponse.data),
-        [profileResponse.data],
-    )
-    const winnerHandles = useMemo(
-        () => Array.from(new Set((winners ?? [])
-            .map(winner => profilesById.get(String(winner.userId ?? ''))?.handle ?? winner.handle)
-            .map(handle => handle?.trim() ?? '')
-            .filter(Boolean))),
-        [profilesById, winners],
-    )
-    const statsResponse: SWRResponse<WinnerStatsEntry[], Error> = useSWR(
-        winnerHandles.length
-            ? ['opportunities:winner-member-stats', ...winnerHandles]
-            : undefined,
-        () => getWinnerMemberStats(winnerHandles),
-        { revalidateOnFocus: false },
-    )
-    const statsByHandle = useMemo(
-        () => new Map((statsResponse.data ?? [])
-            .map(entry => [memberHandleKey(entry.handle), entry.stats])),
-        [statsResponse.data],
-    )
-    const projectResultResponse: SWRResponse<ChallengeProjectResult[], Error> = useSWR(
-        winners?.length && props.memberId
-            ? ['opportunities:winner-project-results', props.challenge.id]
-            : undefined,
-        () => getChallengeProjectResults(props.challenge.id),
-        { revalidateOnFocus: false, shouldRetryOnError: false },
-    )
-    const winnerReviewSummationResponse: SWRResponse<ChallengeReviewSummation[], Error> = useSWR(
-        winners?.length && props.memberId
-            ? ['opportunities:winner-review-summations', props.challenge.id]
-            : undefined,
-        () => getChallengeReviewSummations(props.challenge.id),
-        { revalidateOnFocus: false, shouldRetryOnError: false },
-    )
+    if (response.error && !response.data) {
+        return <EmptyTab title='Unable to load winners' text='Please try again later.' />
+    }
 
-    const winnerSubmissionsResponse: SWRResponse<ChallengeSubmission[], Error> = useSWR(
-        winnerMemberIds.length && props.memberId
-            ? ['opportunities:winner-submissions', props.challenge.id, props.memberId, ...winnerMemberIds]
-            : undefined,
-        () => getChallengeWinnerSubmissions(props.challenge.id, winnerMemberIds),
-        { revalidateOnFocus: false, shouldRetryOnError: false },
-    )
-
-    const aiReviewConfigResponse: SWRResponse<ChallengeAiReviewConfig | undefined, Error> = useSWR(
-        winners?.length && props.memberId
-            ? ['opportunities:challenge-review-style', props.challenge.id]
-            : undefined,
-        () => getChallengeAiReviewConfig(props.challenge.id),
-        { revalidateOnFocus: false, shouldRetryOnError: false },
-    )
-
-    if (!winners?.length) {
-        const emptyState = winnerEmptyState(props.challenge)
+    if (!response.data) return <OpportunityTabLoading label='Loading winners' />
+    const rankedWinners = response.data.winners
+    if (!rankedWinners.length) {
+        const emptyState = winnerEmptyState(response.data.status)
         return (
             <EmptyTab
                 text={emptyState.text}
@@ -2698,54 +2593,9 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
         )
     }
 
-    const placementPrizes = challengePlacementPrizes(props.challenge)
-    const ranked = winners.map((winner, index) => {
-        const placement = winner.placement ?? index + 1
-        const configuredPrize = placementPrizes.find(candidate => candidate.placement === placement)
-        const winnerPrize = typeof winner.prize === 'number' && Number.isFinite(winner.prize)
-            ? { placement, type: 'USD', value: winner.prize }
-            : undefined
-        return {
-            placement,
-            prize: configuredPrize ?? winnerPrize,
-            winner,
-        }
-    })
-        .sort((first, second) => first.placement - second.placement)
-    const trackHeading = challengeTrackLabel(props.challenge.track)
+    const trackHeading = challengeTrackLabel(response.data.track)
     const trackLabel = trackHeading === 'QA' ? trackHeading : trackHeading.toLowerCase()
-    const showWinnerFinalScores = !!props.memberId && shouldShowFinalSubmissionScores(
-        props.challenge,
-        winnerSubmissionsResponse.data ?? [],
-        [
-            ...(projectResultResponse.data ?? []).map(result => result.finalScore),
-            ...(winnerReviewSummationResponse.data ?? []).map(result => result.aggregateScore),
-        ],
-    )
-    const rankedWinners = ranked.map(entry => {
-        const profile = profilesById.get(String(entry.winner.userId ?? ''))
-        const handle = profile?.handle
-            ?? entry.winner.handle
-            ?? entry.winner.userId
-            ?? 'Member'
-        const stats = statsByHandle.get(memberHandleKey(handle))
-        return {
-            ...entry,
-            finalScore: showWinnerFinalScores
-                ? winnerFinalScore(
-                    { ...entry.winner, placement: entry.placement },
-                    projectResultResponse.data ?? [],
-                    winnerReviewSummationResponse.data ?? [],
-                    winnerSubmissionsResponse.data ?? [],
-                    aiReviewConfigResponse.data?.mode === 'AI_ONLY',
-                )
-                : undefined,
-            handle,
-            profile,
-            rating: profile?.maxRating ?? stats?.maxRating?.rating,
-            wins: challengeTrackWins(stats, props.challenge.track),
-        }
-    })
+    const showWinnerFinalScores = !!props.memberId && response.data.showFinalScores
     const remainingWinners = [...rankedWinners.slice(3)]
         .sort((first, second) => {
             if (first.finalScore === undefined && second.finalScore === undefined) {
@@ -2768,15 +2618,10 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                     {rankedWinners.slice(0, 3)
                         .map(entry => (
                             <WinnerCard
-                                finalScore={entry.finalScore ?? (showWinnerFinalScores ? 0 : undefined)}
-                                key={`${entry.placement}-${entry.winner.userId ?? entry.winner.handle ?? 'winner'}`}
-                                placement={entry.placement}
-                                prize={entry.prize}
-                                profile={entry.profile}
-                                rating={entry.rating}
+                                key={`${entry.placement}-${entry.userId}`}
+                                showFinalScores={showWinnerFinalScores}
                                 trackLabel={trackLabel}
-                                winner={entry.winner}
-                                wins={entry.wins}
+                                winner={entry}
                             />
                         ))}
                 </div>
@@ -2801,9 +2646,9 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                             <tbody>
                                 {remainingWinners
                                     .map(entry => {
-                                        const isViewer = String(entry.winner.userId ?? '') === props.memberId
-                                        const rowKey = `${entry.placement}-`
-                                            + `${entry.winner.userId ?? entry.winner.handle ?? 'winner'}`
+                                        const isViewer = entry.userId === props.memberId
+                                        const rowKey = `${entry.placement}-${entry.userId}`
+                                        const finalScore = showWinnerFinalScores ? entry.finalScore : undefined
                                         return (
                                             <tr
                                                 className={isViewer ? styles.currentWinnerRow : undefined}
@@ -2817,8 +2662,8 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                                                     <div className={styles.winnerHandleCell}>
                                                         <MemberHandle
                                                             handle={entry.handle}
-                                                            link={!!entry.profile?.handle || !!entry.winner.handle}
-                                                            profile={entry.profile}
+                                                            link={!!entry.handle}
+                                                            profile={entry}
                                                             rating={entry.rating}
                                                         />
                                                         {isViewer && <span className={styles.winnerYou}>You</span>}
@@ -2827,7 +2672,7 @@ const WinnersTab: FC<{ challenge: ChallengeOpportunity, memberId?: string }> = p
                                                 <td>{entry.wins ?? '—'}</td>
                                                 <td className={ratingClass(entry.rating)}>{entry.rating ?? '—'}</td>
                                                 <td className={styles.winnerTableScore}>
-                                                    {formatMarathonFinalScore(entry.finalScore, '-')}
+                                                    {formatMarathonFinalScore(finalScore, '-')}
                                                 </td>
                                             </tr>
                                         )
