@@ -92,7 +92,7 @@ svg,
 video,
 canvas,
 audio,
-iframe,
+iframe:where(:not([hidden])),
 embed,
 object {
   display: block;
