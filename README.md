@@ -659,3 +659,7 @@ missing), registration/application creation dates, and durable engagement accept
 dates. Historical acceptances without a known date are omitted; application and
 payment activity still qualify. Deploy the engagements acceptance-date migration
 and service for full acceptance-date support.
+
+## Production technical and security runbook
+
+[Service overview and runbook contents](docs/runbook-01-service-overview.md)
