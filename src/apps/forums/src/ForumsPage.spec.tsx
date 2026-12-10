@@ -10,6 +10,7 @@ import type { PublicForumCategory } from './forums.service'
 const mockGetPublicForumCategories = jest.fn()
 const mockGetPublicForumTopics = jest.fn()
 const mockForumTopicCard = jest.fn()
+const mockGetMemberProfilesByUserIds = jest.fn()
 let mockProfile: { roles: string[]; userId: number } | undefined
 
 jest.mock('~/config', () => ({
@@ -45,7 +46,7 @@ jest.mock('~/apps/opportunities/src/services', () => ({
     createForumTopic: jest.fn(),
     deleteForumTopic: jest.fn(),
     getForumTopicDetail: jest.fn(),
-    getMemberProfilesByUserIds: jest.fn(() => Promise.resolve([])),
+    getMemberProfilesByUserIds: (ids: string[]) => mockGetMemberProfilesByUserIds(ids),
     markForumTopicRead: jest.fn(),
     setForumTopicWatching: jest.fn(),
     updateForumPost: jest.fn(),
@@ -141,6 +142,8 @@ describe('ForumsPage legacy archive', () => {
         window.localStorage.clear()
         mockProfile = undefined
         mockForumTopicCard.mockClear()
+        mockGetMemberProfilesByUserIds.mockReset()
+        mockGetMemberProfilesByUserIds.mockResolvedValue([])
         mockGetPublicForumCategories.mockResolvedValue([...currentForums, ...legacyForums])
         mockGetPublicForumTopics.mockResolvedValue({ data: [], meta: { totalCount: 0, totalPages: 0 } })
     })
@@ -266,5 +269,52 @@ describe('ForumsPage legacy archive', () => {
             .toBeNull()
         expect(screen.getByRole('textbox', { name: 'Topic Title' }))
             .toHaveValue('')
+    })
+
+    it('requests member profiles only for the categories and topics the view renders', async () => {
+        /** Adds a numeric participant to a category fixture. */
+        const withParticipant = (item: PublicForumCategory, memberId: string): PublicForumCategory => ({
+            ...item,
+            participants: [{ handle: `member${memberId}`, memberId }],
+        } as PublicForumCategory)
+        mockGetPublicForumCategories.mockResolvedValue([
+            currentForums[0],
+            withParticipant(currentForums[1], '111'),
+            ...legacyForums.map(item => (item.id === 'arena' ? withParticipant(item, '999') : item)),
+        ])
+        mockGetPublicForumTopics.mockResolvedValue({
+            data: [{ ...topicSummary('topic-1', 'Topic'), authorMemberId: '222', watching: false }],
+            meta: { totalCount: 1, totalPages: 1 },
+        })
+
+        renderPage('/')
+        await waitFor(() => expect(mockGetMemberProfilesByUserIds)
+            .toHaveBeenCalled())
+        const indexIds = mockGetMemberProfilesByUserIds.mock.calls.flatMap(call => call[0])
+        expect(indexIds)
+            .toEqual(expect.arrayContaining(['111', '12345']))
+        expect(indexIds)
+            .not.toContain('999')
+        expect(indexIds)
+            .not.toContain('222')
+    })
+
+    it('requests the category topic authors without the rest of the category tree', async () => {
+        mockGetPublicForumCategories.mockResolvedValue([
+            ...currentForums,
+            ...legacyForums.map(item => (item.id === 'arena'
+                ? { ...item, participants: [{ handle: 'hidden', memberId: '999' }] }
+                : item)),
+        ])
+        mockGetPublicForumTopics.mockResolvedValue({
+            data: [{ ...topicSummary('topic-1', 'Topic'), authorMemberId: '222', watching: false }],
+            meta: { totalCount: 1, totalPages: 1 },
+        })
+
+        renderPage('/category/general-discussion')
+        await waitFor(() => expect(mockGetMemberProfilesByUserIds.mock.calls.flatMap(call => call[0]))
+            .toContain('222'))
+        expect(mockGetMemberProfilesByUserIds.mock.calls.flatMap(call => call[0]))
+            .not.toContain('999')
     })
 })

@@ -4,8 +4,22 @@ import { xhrGetAsync } from '~/libs/core'
 import { MemberProfileSummary } from '../models'
 
 const MEMBER_FIELDS = 'userId,handle,photoURL,maxRating,competitionCountryCode,homeCountryCode'
-const MEMBER_BATCH_SIZE = 50
+// Members API caps `perPage` at 100, so one request can resolve up to 100 ids.
+const MEMBER_BATCH_SIZE = 100
 const MEMBER_REQUEST_BATCH_SIZE = 4
+// Profiles (and confirmed misses) are reused across pages, tabs, and SWR key changes
+// so the rate-limited Members API only sees ids this browser has not resolved recently.
+const MEMBER_CACHE_TTL_MS = 5 * 60 * 1000
+// Failed batches (for example HTTP 429) are not retried on every re-render.
+const MEMBER_FAILURE_TTL_MS = 30 * 1000
+
+interface CachedMemberProfile {
+    expiresAt: number
+    profile?: MemberProfileSummary
+}
+
+const memberProfileCache = new Map<string, CachedMemberProfile>()
+const pendingMemberProfiles = new Map<string, Promise<MemberProfileSummary | undefined>>()
 
 interface UnknownRecord {
     [key: string]: unknown
@@ -121,13 +135,66 @@ function memberBatchUrl(userIds: string[]): string {
 }
 
 /**
+ * Clears the shared member-profile cache. Intended for tests and sign-out flows.
+ *
+ * @returns nothing.
+ * @throws Does not throw.
+ */
+export function clearMemberProfileCache(): void {
+    memberProfileCache.clear()
+    pendingMemberProfiles.clear()
+}
+
+/**
+ * Records one batch outcome for every requested id, including ids the API omitted.
+ *
+ * @param userIds ids requested in the batch.
+ * @param members normalized members returned for the batch, or undefined on failure.
+ * @returns nothing.
+ * @throws Does not throw.
+ */
+function cacheMemberBatch(userIds: string[], members?: MemberProfileSummary[]): void {
+    const expiresAt = Date.now() + (members ? MEMBER_CACHE_TTL_MS : MEMBER_FAILURE_TTL_MS)
+    const byId = new Map((members ?? []).map(member => [member.userId, member]))
+    userIds.forEach(userId => memberProfileCache.set(userId, { expiresAt, profile: byId.get(userId) }))
+}
+
+/**
+ * Requests uncached ids in bounded batches with bounded concurrency.
+ *
+ * @param userIds de-duplicated ids that are neither cached nor in flight.
+ * @returns nothing; outcomes are written to the shared cache.
+ * @throws Does not throw; failed batches are cached briefly as misses.
+ */
+async function fetchMemberBatches(userIds: string[]): Promise<void> {
+    const batches = Array.from(
+        { length: Math.ceil(userIds.length / MEMBER_BATCH_SIZE) },
+        (_, index) => userIds.slice(index * MEMBER_BATCH_SIZE, (index + 1) * MEMBER_BATCH_SIZE),
+    )
+    for (let offset = 0; offset < batches.length; offset += MEMBER_REQUEST_BATCH_SIZE) {
+        const requestBatch = batches.slice(offset, offset + MEMBER_REQUEST_BATCH_SIZE)
+        // eslint-disable-next-line no-await-in-loop
+        await Promise.all(requestBatch.map(async batch => {
+            try {
+                cacheMemberBatch(batch, extractMembers(await xhrGetAsync<unknown>(memberBatchUrl(batch))))
+            } catch (error) {
+                cacheMemberBatch(batch)
+            }
+        }))
+    }
+}
+
+/**
  * Loads public avatar and rating projections for a de-duplicated member-id set.
- * Failed batches resolve to an empty slice so consuming surfaces can retain
- * their initials fallback without failing their primary domain request.
+ * Ids resolved recently (or already in flight from another caller) are served
+ * from a shared in-memory cache; only the remaining ids are requested, in
+ * batches of up to 100 per Members API call. Failed batches resolve to missing
+ * profiles so consuming surfaces can retain their initials fallback without
+ * failing their primary domain request.
  *
  * @param userIds Forums, Resources, or Winners API member identifiers.
- * @returns de-duplicated valid member summaries in API batch order.
- * @throws Does not throw; individual Members API failures become empty batches.
+ * @returns valid member summaries in first-requested id order.
+ * @throws Does not throw; individual Members API failures become missing profiles.
  */
 export async function getMemberProfilesByUserIds(userIds: string[]): Promise<MemberProfileSummary[]> {
     const uniqueIds = Array.from(new Set(
@@ -135,27 +202,28 @@ export async function getMemberProfilesByUserIds(userIds: string[]): Promise<Mem
             .filter((userId): userId is string => !!userId),
     ))
     if (!uniqueIds.length) return []
-    const batches = Array.from(
-        { length: Math.ceil(uniqueIds.length / MEMBER_BATCH_SIZE) },
-        (_, index) => uniqueIds.slice(index * MEMBER_BATCH_SIZE, (index + 1) * MEMBER_BATCH_SIZE),
-    )
-    const responses: MemberProfileSummary[][] = []
-    for (let offset = 0; offset < batches.length; offset += MEMBER_REQUEST_BATCH_SIZE) {
-        const requestBatch = batches.slice(offset, offset + MEMBER_REQUEST_BATCH_SIZE)
-        // eslint-disable-next-line no-await-in-loop
-        responses.push(...await Promise.all(requestBatch.map(async batch => {
-            try {
-                return extractMembers(await xhrGetAsync<unknown>(memberBatchUrl(batch)))
-            } catch (error) {
-                return []
-            }
-        })))
+
+    const now = Date.now()
+    const missingIds = uniqueIds.filter(userId => (
+        !pendingMemberProfiles.has(userId)
+        && !((memberProfileCache.get(userId)?.expiresAt ?? 0) > now)
+    ))
+    if (missingIds.length) {
+        const request = fetchMemberBatches(missingIds)
+        missingIds.forEach(userId => {
+            const pending = request
+                .then(() => memberProfileCache.get(userId)?.profile)
+                .finally(() => {
+                    if (pendingMemberProfiles.get(userId) === pending) pendingMemberProfiles.delete(userId)
+                })
+            pendingMemberProfiles.set(userId, pending)
+        })
     }
 
-    const members = responses.flat()
-    return members.filter((member, index) => (
-        members.findIndex(candidate => candidate.userId === member.userId) === index
-    ))
+    const profiles = await Promise.all(uniqueIds.map(userId => (
+        pendingMemberProfiles.get(userId) ?? Promise.resolve(memberProfileCache.get(userId)?.profile)
+    )))
+    return profiles.filter((member): member is MemberProfileSummary => !!member)
 }
 
 /**

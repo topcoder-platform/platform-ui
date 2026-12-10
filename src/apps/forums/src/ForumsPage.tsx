@@ -190,10 +190,40 @@ const ForumsPage: FC<ForumsPageProps> = (props: ForumsPageProps) => {
         () => getPublicForumTopics('watching=true&perPage=1'),
     )
     const topics = useMemo(() => listResponse.data?.data ?? [], [listResponse.data])
+    // Only the categories the current view renders need avatars. The category tree holds every
+    // forum (hundreds of legacy categories), so resolving all of them would cost dozens of
+    // rate-limited Members API calls on every page.
+    const visibleCategories = useMemo(() => {
+        if (threadId) return category ? [category] : []
+        /** Mirrors `categoryGroup`: expanded containers render their descendant rows, or themselves. */
+        const groupRows = (item: PublicForumCategory): PublicForumCategory[] => {
+            if (collapsed.has(item.id)) return []
+            const children = categories.filter(candidate => candidate.parentTopicId === item.id)
+            return children.length
+                ? children.flatMap(child => (child.displayAs === 'Categories' ? groupRows(child) : [child]))
+                : [item]
+        }
+
+        const nested = (parent: PublicForumCategory): PublicForumCategory[] => categories
+            .filter(item => item.parentTopicId === parent.id)
+            .flatMap(item => (item.displayAs === 'Categories' ? groupRows(item) : [item]))
+        if (listing) {
+            return [
+                ...(category ? [category] : []),
+                ...(category?.displayAs === 'Categories' ? nested(category) : []),
+                ...categories.filter(item => topics.some(topic => topic.id === item.id)),
+            ]
+        }
+
+        return legacyRoute
+            ? legacyGroups.flatMap(groupRows)
+            : categories.filter(item => !item.parentTopicId && item.id !== legacyRoot?.id)
+                .flatMap(groupRows)
+    }, [categories, category, collapsed, legacyGroups, legacyRoot, legacyRoute, listing, threadId, topics])
     const members = useMemo(
         () => [
             ...new Set([
-                ...categories.flatMap(item => [
+                ...visibleCategories.flatMap(item => [
                     item.authorMemberId,
                     ...item.participants.map(person => person.memberId),
                 ]),
@@ -202,13 +232,17 @@ const ForumsPage: FC<ForumsPageProps> = (props: ForumsPageProps) => {
                     ...item.participants.map(person => person.memberId),
                 ]),
                 ...(detail
-                    ? flattenForumPosts(detail.posts)
-                        .map(item => item.post.authorMemberId)
+                    ? [
+                        detail.topic.authorMemberId,
+                        ...(detail.topic.participants ?? []).map(person => person.memberId),
+                        ...flattenForumPosts(detail.posts)
+                            .map(item => item.post.authorMemberId),
+                    ]
                     : []),
             ]),
         ].filter(id => /^\d+$/.test(id))
             .sort(),
-        [categories, topics, detail],
+        [visibleCategories, topics, detail],
     )
     const profileResponse = useSWR(
         members.length ? ['public-forums:profiles', ...members] : undefined,
