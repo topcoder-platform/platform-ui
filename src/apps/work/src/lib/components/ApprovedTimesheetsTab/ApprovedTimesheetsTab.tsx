@@ -12,6 +12,7 @@ import {
 import {
     Button,
     IconOutline,
+    InputCheckbox,
 } from '~/libs/ui'
 
 import { TIMESHEETS_PAGE_SIZE } from '../../constants'
@@ -35,6 +36,9 @@ import { PayApprovedTimesheetsModal } from './PayApprovedTimesheetsModal'
 import styles from './ApprovedTimesheetsTab.module.scss'
 
 const FILTER_DEBOUNCE_MS = 300
+
+// InputCheckbox reports the toggle through onClick; onChange only keeps React's controlled input quiet.
+const noopCheckboxChange = (() => undefined) as (event: Event) => void
 
 const columnLabels = [
     'Engagement Name',
@@ -111,7 +115,8 @@ interface ApprovedTimesheetsTabProps {
 
 /**
  * Approved, unpaid timesheets across the engagements the caller can see, one row per approval, with
- * the ability to pay a selection of them in one go. Filtering, pagination, and access scoping run on
+ * the ability to pay a selection of them in one go. Paid timesheets are hidden by default; shown, they
+ * cannot be selected, so they cannot be paid again. Filtering, pagination, and access scoping run on
  * the API.
  */
 export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
@@ -122,6 +127,7 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
     const [assigneeInput, setAssigneeInput] = useState<string>('')
     const [engagementFilter, setEngagementFilter] = useState<string>('')
     const [assigneeFilter, setAssigneeFilter] = useState<string>('')
+    const [hidePaid, setHidePaid] = useState<boolean>(true)
     const [page, setPage] = useState<number>(1)
     const [perPage, setPerPage] = useState<number>(TIMESHEETS_PAGE_SIZE)
     // Keyed by row id and kept across pages and filters, so a selection can span engagements.
@@ -140,16 +146,19 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
 
     useEffect(() => {
         setPage(1)
-    }, [assigneeFilter, engagementFilter, excludeTestProjects])
+    }, [assigneeFilter, engagementFilter, excludeTestProjects, hidePaid])
 
     const approvedTimesheetsResult = useFetchApprovedTimesheets({
         assignee: assigneeFilter || undefined,
         engagement: engagementFilter || undefined,
         excludeTestProjects,
+        includePaid: !hidePaid || undefined,
         page,
         perPage,
     })
     const rows = approvedTimesheetsResult.rows
+    // Paid rows are listed for reference only and never join a selection.
+    const payableRows = useMemo(() => rows.filter(row => !row.paid), [rows])
     const totalCount = approvedTimesheetsResult.meta?.totalCount ?? 0
 
     useEffect(() => {
@@ -161,7 +170,7 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
     }, [approvedTimesheetsResult.meta?.totalPages, page])
 
     const selected = useMemo(() => Object.values(selectedRows), [selectedRows])
-    const isAllOnPageSelected = rows.length > 0 && rows.every(row => !!selectedRows[row.id])
+    const isAllOnPageSelected = payableRows.length > 0 && payableRows.every(row => !!selectedRows[row.id])
 
     const toggleRow = useCallback((row: ApprovedTimesheetRow): void => {
         setSelectedRows(previous => {
@@ -181,7 +190,7 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
         setSelectedRows(previous => {
             const next = { ...previous }
 
-            rows.forEach(row => {
+            payableRows.forEach(row => {
                 if (isAllOnPageSelected) {
                     delete next[row.id]
                 } else {
@@ -191,7 +200,11 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
 
             return next
         })
-    }, [isAllOnPageSelected, rows])
+    }, [isAllOnPageSelected, payableRows])
+
+    const toggleHidePaid = useCallback((): void => {
+        setHidePaid(current => !current)
+    }, [])
 
     const clearSelection = useCallback((): void => {
         setSelectedRows({})
@@ -250,14 +263,18 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
         }
 
         return rows.map(row => (
-            <tr key={row.id}>
+            <tr key={row.id} className={row.paid ? styles.paidRow : undefined}>
                 <td className={styles.checkboxCell}>
-                    <input
-                        aria-label={`Select ${row.assigneeHandle} ${formatApprovedTimesheetWorkPeriod(row)}`}
-                        checked={!!selectedRows[row.id]}
-                        onChange={() => toggleRow(row)}
-                        type='checkbox'
-                    />
+                    {row.paid
+                        ? <span className={styles.paidLabel}>Paid</span>
+                        : (
+                            <input
+                                aria-label={`Select ${row.assigneeHandle} ${formatApprovedTimesheetWorkPeriod(row)}`}
+                                checked={!!selectedRows[row.id]}
+                                onChange={() => toggleRow(row)}
+                                type='checkbox'
+                            />
+                        )}
                 </td>
                 <td className={styles.engagementTitle}>
                     <TimesheetEngagementLink
@@ -318,6 +335,16 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
                 </div>
             </div>
 
+            <div className={styles.hidePaidToggle}>
+                <InputCheckbox
+                    checked={hidePaid}
+                    label='Hide Paid Timesheets'
+                    name='work-approved-timesheets-hide-paid'
+                    onChange={noopCheckboxChange}
+                    onClick={toggleHidePaid}
+                />
+            </div>
+
             <div className={styles.toolbar}>
                 <span className={styles.selectionInfo}>
                     {`${selected.length} selected`}
@@ -363,7 +390,7 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
                                             <input
                                                 aria-label='Select all approved timesheets on this page'
                                                 checked={isAllOnPageSelected}
-                                                disabled={!rows.length}
+                                                disabled={!payableRows.length}
                                                 onChange={togglePage}
                                                 type='checkbox'
                                             />

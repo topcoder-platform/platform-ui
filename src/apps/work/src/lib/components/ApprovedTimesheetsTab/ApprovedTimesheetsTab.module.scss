@@ -51,6 +51,11 @@
     width: 100%;
 }
 
+.hidePaidToggle {
+    display: flex;
+    justify-content: flex-end;
+}
+
 .toolbar {
     display: flex;
     align-items: center;
@@ -122,6 +127,17 @@
 
 .checkboxCell {
     width: 40px;
+}
+
+.paidRow td {
+    color: $black-60;
+}
+
+.paidLabel {
+    color: $black-60;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
 }
 
 .engagementTitle,
