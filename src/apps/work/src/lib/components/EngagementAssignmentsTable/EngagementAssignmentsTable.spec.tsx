@@ -367,6 +367,72 @@ describe('EngagementAssignmentsTable', () => {
             .toEqual([...ascending].reverse())
     })
 
+    it('sorts by end date with assignments without one last', () => {
+        renderTable([
+            buildRow('a1', 'first_member', 'ASSIGNED', 'React Developer', 'Payment Testing', '', {
+                durationWeeks: 4,
+                startDate: '2026-11-02T00:00:00.000Z',
+            }),
+            buildRow('a2', 'second_member', 'ASSIGNED', 'Data Engineer', 'API Rollout', '', {
+                endDate: '',
+            }),
+            buildRow('a3', 'third_member', 'ASSIGNED', 'React Reviewer', 'API Rollout', '', {
+                endDate: '2026-11-20T00:00:00.000Z',
+            }),
+        ])
+
+        fireEvent.click(screen.getByRole('button', { name: 'End Date' }))
+        expect(getMemberHandles())
+            .toEqual(['third_member', 'first_member', 'second_member'])
+
+        fireEvent.click(screen.getByRole('button', { name: /^End Date/ }))
+        expect(getMemberHandles())
+            .toEqual(['first_member', 'third_member', 'second_member'])
+    })
+
+    it('sorts by hours left across every page, loading the hours it needs', async () => {
+        // Twelve assignments, so two sit past the first page of ten; a12 has the fewest hours left.
+        const paidHours: Record<string, number> = { a11: 70, a12: 150 }
+        mockedFetchPayments.mockImplementation(async assignmentId => {
+            const id = String(assignmentId)
+            const hoursWorked = String(paidHours[id] ?? Number(id.slice(1)))
+
+            return [{ details: [{ hoursWorked, status: 'PAID' }] }] as never
+        })
+
+        renderTable([
+            ...Array.from({ length: 12 }, (_, index) => buildRow(
+                `a${index + 1}`,
+                `member_${index + 1}`,
+                'ASSIGNED',
+                'React Developer',
+                'Payment Testing',
+                '',
+                { totalHours: '160' },
+            )),
+            buildRow('a13', 'no_total_member', 'ASSIGNED', 'Data Engineer', 'API Rollout'),
+        ])
+
+        await waitFor(() => expect(mockedFetchPayments)
+            .toHaveBeenCalledTimes(10))
+
+        fireEvent.click(screen.getByRole('button', { name: 'Hours Left' }))
+
+        await waitFor(() => expect(getMemberHandles()[0])
+            .toBe('member_12'))
+        expect(mockedFetchPayments.mock.calls.map(([assignmentId]) => assignmentId))
+            .toEqual(expect.arrayContaining(['a11', 'a12']))
+        expect(mockedFetchPayments)
+            .toHaveBeenCalledTimes(12)
+        expect(getMemberHandles()
+            .slice(0, 3))
+            .toEqual(['member_12', 'member_11', 'member_10'])
+
+        fireEvent.click(screen.getByRole('button', { name: /Hours Left/ }))
+        expect(getMemberHandles()[0])
+            .toBe('member_1')
+    })
+
     it('sorts by last paid date with never-paid assignments last', () => {
         renderTable()
 

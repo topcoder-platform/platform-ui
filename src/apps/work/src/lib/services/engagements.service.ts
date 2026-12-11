@@ -1023,7 +1023,8 @@ export async function fetchTimesheetPaymentSummary(
 }
 
 /**
- * Approved, unpaid timesheets across the engagements the caller can see, one row per approval.
+ * Approved timesheets across the engagements the caller can see, one row per approval. Unpaid only,
+ * unless `includePaid` is set.
  */
 export async function fetchApprovedTimesheets(
     query: ApprovedTimesheetQuery = {},
@@ -1041,6 +1042,10 @@ export async function fetchApprovedTimesheets(
 
         if (query.excludeTestProjects) {
             params.set('excludeTestProjects', 'true')
+        }
+
+        if (query.includePaid) {
+            params.set('includePaid', 'true')
         }
 
         if (query.page) {

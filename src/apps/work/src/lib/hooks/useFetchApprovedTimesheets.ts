@@ -16,7 +16,8 @@ export interface UseFetchApprovedTimesheetsResult {
 }
 
 /**
- * Loads the approved, unpaid timesheets for the Approved Timesheets tab. The API scopes the rows to
+ * Loads the approved timesheets for the Approved Timesheets tab: unpaid ones, plus paid ones when
+ * `includePaid` is set. The API scopes the rows to
  * the caller: every engagement for an administrator, their projects' engagements for a TM.
  */
 export function useFetchApprovedTimesheets(
@@ -29,6 +30,7 @@ export function useFetchApprovedTimesheets(
             query.assignee || '',
             query.engagement || '',
             query.excludeTestProjects ? 'exclude-test-projects' : '',
+            query.includePaid ? 'include-paid' : '',
             String(query.page || ''),
             String(query.perPage || ''),
         ]
