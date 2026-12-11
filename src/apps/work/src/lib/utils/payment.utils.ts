@@ -492,10 +492,12 @@ export function normalizeAssignmentStatus(status: string): string {
 }
 
 /**
- * Finance statuses whose hours were never paid out, or were taken back. Every other status - paid,
- * processing, owed, on hold - has committed those hours to a payment.
+ * Finance statuses that give a payment's hours back to the assignment. Every other status - paid,
+ * processing, owed, on hold - has committed those hours to a payment. A failed or returned payment
+ * keeps its hours too: finance retries it until it completes, so the hours stay paid. The
+ * engagements API applies the same rule, so both show the same hours left.
  */
-const UNPROCESSED_PAYMENT_STATUSES = new Set(['CANCELLED', 'CREDITED', 'FAILED', 'RETURNED'])
+const UNPROCESSED_PAYMENT_STATUSES = new Set(['CANCELLED', 'CREDITED'])
 
 /**
  * Reads a payment's status. The finance API reports it per installment, and an engagement payment
@@ -512,8 +514,8 @@ function getPaymentProcessingStatus(payment: AssignmentPayment): string {
 }
 
 /**
- * Sums the hours on payments that have been processed, skipping cancelled, failed, returned, and
- * credited ones.
+ * Sums the hours on payments that have been processed, skipping cancelled and credited ones.
+ * Failed and returned payments are counted, because finance retries them.
  *
  * @param payments finance payments for one assignment.
  * @returns processed hours, rounded to 2 decimal places.

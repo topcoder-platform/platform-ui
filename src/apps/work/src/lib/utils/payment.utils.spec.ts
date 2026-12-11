@@ -121,15 +121,23 @@ describe('payment.utils', () => {
                 .toBe(60.5)
         })
 
-        it('leaves out cancelled, failed, returned, and credited payments', () => {
+        it('leaves out cancelled and credited payments', () => {
             expect(sumProcessedPaymentHours([
                 payment(40, 'PAID'),
                 payment(8, 'CANCELLED'),
-                payment(8, 'FAILED'),
-                payment(8, 'RETURNED'),
                 payment(8, 'CREDITED'),
             ]))
                 .toBe(40)
+        })
+
+        it('keeps the hours of failed and returned payments, which finance retries', () => {
+            expect(sumProcessedPaymentHours([
+                payment(40, 'PAID'),
+                payment(8, 'FAILED'),
+                payment(4.5, 'RETURNED'),
+                payment(8, 'CANCELLED'),
+            ]))
+                .toBe(52.5)
         })
 
         it('falls back to the payment status when there are no installment details', () => {
