@@ -1,4 +1,5 @@
 import {
+    clearMemberProfileCache,
     getMemberProfileByHandle,
     getMemberProfilesByUserIds,
     searchForumMentionMembers,
@@ -15,7 +16,10 @@ jest.mock('~/libs/core', () => ({
 }), { virtual: true })
 
 describe('member profile service', () => {
-    beforeEach(() => jest.clearAllMocks())
+    beforeEach(() => {
+        jest.clearAllMocks()
+        clearMemberProfileCache()
+    })
 
     it('searches the member-accessible autocomplete endpoint with bounded results', async () => {
         mockXhrGetAsync.mockResolvedValue({ result: [{ handle: 'member.name', userId: 42 }] })
@@ -84,22 +88,24 @@ describe('member profile service', () => {
     })
 
     it('keeps successful batches when another Members API batch fails', async () => {
-        const userIds = Array.from({ length: 51 }, (_, index) => String(index + 1))
+        const userIds = Array.from({ length: 101 }, (_, index) => String(index + 1))
         mockXhrGetAsync
             .mockRejectedValueOnce(new Error('temporary failure'))
             .mockResolvedValueOnce([{
-                handle: 'FiftyOne',
-                photoURL: 'https://cdn.example/51.png',
-                userId: 51,
+                handle: 'OneHundredOne',
+                photoURL: 'https://cdn.example/101.png',
+                userId: 101,
             }])
 
         await expect(getMemberProfilesByUserIds(userIds))
             .resolves.toEqual([{
-                handle: 'FiftyOne',
+                handle: 'OneHundredOne',
                 maxRating: undefined,
-                photoURL: 'https://cdn.example/51.png',
-                userId: '51',
+                photoURL: 'https://cdn.example/101.png',
+                userId: '101',
             }])
+        expect(new URL(mockXhrGetAsync.mock.calls[0][0]).searchParams.getAll('userIds[]'))
+            .toHaveLength(100)
         expect(mockXhrGetAsync)
             .toHaveBeenCalledTimes(2)
     })
@@ -109,5 +115,45 @@ describe('member profile service', () => {
             .resolves.toEqual([])
         expect(mockXhrGetAsync)
             .not.toHaveBeenCalled()
+    })
+
+    it('only requests ids that are not already cached or in flight', async () => {
+        mockXhrGetAsync.mockImplementation(async (url: string) => new URL(url).searchParams
+            .getAll('userIds[]')
+            .map(userId => ({ handle: `member${userId}`, userId })))
+
+        const [first, concurrent] = await Promise.all([
+            getMemberProfilesByUserIds(['1', '2']),
+            getMemberProfilesByUserIds(['2', '1']),
+        ])
+        expect(first.map(member => member.userId))
+            .toEqual(['1', '2'])
+        expect(concurrent.map(member => member.userId))
+            .toEqual(['2', '1'])
+        expect(mockXhrGetAsync)
+            .toHaveBeenCalledTimes(1)
+
+        await expect(getMemberProfilesByUserIds(['1', '2', '3']))
+            .resolves.toHaveLength(3)
+        expect(mockXhrGetAsync)
+            .toHaveBeenCalledTimes(2)
+        expect(new URL(mockXhrGetAsync.mock.calls[1][0]).searchParams.getAll('userIds[]'))
+            .toEqual(['3'])
+    })
+
+    it('caches ids the Members API did not return and briefly caches failed batches', async () => {
+        mockXhrGetAsync.mockResolvedValueOnce([])
+        await expect(getMemberProfilesByUserIds(['9']))
+            .resolves.toEqual([])
+        await expect(getMemberProfilesByUserIds(['9']))
+            .resolves.toEqual([])
+
+        mockXhrGetAsync.mockRejectedValueOnce(new Error('429'))
+        await expect(getMemberProfilesByUserIds(['10']))
+            .resolves.toEqual([])
+        await expect(getMemberProfilesByUserIds(['10']))
+            .resolves.toEqual([])
+        expect(mockXhrGetAsync)
+            .toHaveBeenCalledTimes(2)
     })
 })
