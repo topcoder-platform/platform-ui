@@ -198,6 +198,36 @@ describe('createEngagement', () => {
         expect(payload.newSkillNames)
             .toEqual(['Legacy Skill'])
     })
+
+    it('sends assignment durations as durationWeeks', async () => {
+        const mockedXhrPostAsync = xhrPostAsync as jest.MockedFunction<typeof xhrPostAsync>
+        const mockedNormalizeEngagement = normalizeEngagement as jest.Mock
+        mockedXhrPostAsync.mockResolvedValue({ id: 'eng-1' } as never)
+        mockedNormalizeEngagement.mockImplementation((engagement: unknown) => engagement)
+
+        await createEngagement({
+            assignmentDetails: [{
+                durationWeeks: '12.4',
+                memberHandle: 'member_one',
+                ratePerHour: '10',
+                standardHoursPerDay: '8',
+                totalHours: '496',
+            }],
+            skills: [],
+        } as never)
+
+        const payload = mockedXhrPostAsync.mock.calls[mockedXhrPostAsync.mock.calls.length - 1][1] as {
+            assignmentDetails: Array<Record<string, unknown>>
+        }
+        expect(payload.assignmentDetails[0])
+            .toEqual(expect.objectContaining({
+                durationWeeks: '12.4',
+                memberHandle: 'member_one',
+            }))
+        expect(payload.assignmentDetails[0])
+            .not
+            .toHaveProperty('durationMonths')
+    })
 })
 
 describe('removeSelectedEngagementAssignment', () => {

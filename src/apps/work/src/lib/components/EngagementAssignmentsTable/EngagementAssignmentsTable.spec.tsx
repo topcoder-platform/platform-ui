@@ -204,16 +204,16 @@ describe('EngagementAssignmentsTable', () => {
             ])
     })
 
-    it('works out the end date from the start date and duration in months', () => {
+    it('works out the end date from the start date and duration in weeks', () => {
         renderTable([
             buildRow('a1', 'first_member', 'ASSIGNED', 'React Developer', 'Payment Testing', '', {
-                durationMonths: 2,
+                durationWeeks: 2,
                 endDate: '2027-06-30T00:00:00.000Z',
                 startDate: '2026-11-02T00:00:00.000Z',
             }),
             // Without a duration, the end date stored on the assignment.
             buildRow('a2', 'second_member', 'ASSIGNED', 'Data Engineer', 'API Rollout', '', {
-                durationMonths: undefined,
+                durationWeeks: undefined,
                 endDate: '2027-01-31T00:00:00.000Z',
             }),
         ])
@@ -224,7 +224,7 @@ describe('EngagementAssignmentsTable', () => {
                 .getAllByRole('cell')[4].textContent)
 
         expect(endDates)
-            .toEqual(['Jan 2, 2027', 'Jan 31, 2027'])
+            .toEqual(['Nov 16, 2026', 'Jan 31, 2027'])
     })
 
     it('sorts by Wipro ID end date with assignments without one last', () => {

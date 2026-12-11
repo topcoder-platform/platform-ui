@@ -22,6 +22,7 @@ import {
 } from '../../../../lib/constants'
 import {
     formatAssignmentCurrency,
+    formatAssignmentDurationWeeks,
     getAssignmentPaymentCycle,
     getAssignmentStandardHoursPerDay,
 } from '../../../../lib/utils'
@@ -88,20 +89,6 @@ function formatAssignmentSource(value?: string): string {
     return normalized || '-'
 }
 
-function formatDurationMonths(value?: string): string {
-    if (!value) {
-        return '-'
-    }
-
-    const parsedValue = Number(value)
-
-    if (!Number.isFinite(parsedValue) || parsedValue <= 0) {
-        return value
-    }
-
-    return `${parsedValue} month${parsedValue === 1 ? '' : 's'}`
-}
-
 function getAssignmentLabel(index: number, count: number): string {
     return count > 1
         ? `Assign to Member ${index + 1}`
@@ -134,7 +121,7 @@ function createEmptyAssignmentDetails(): AssignmentDetailsFormValue {
     return {
         agreementRate: '',
         candidateWiproId: undefined,
-        durationMonths: '',
+        durationWeeks: '',
         memberHandle: '',
         otherRemarks: undefined,
         paymentCycle: 'WEEKLY',
@@ -318,7 +305,7 @@ export const EngagementPrivateSection: FC<EngagementPrivateSectionProps> = (
                                                                     <span>
                                                                         <span className={styles.detailLabel}>Duration:</span>
                                                                         {' '}
-                                                                        {formatDurationMonths(assignmentDetail.durationMonths)}
+                                                                        {formatAssignmentDurationWeeks(assignmentDetail.durationWeeks)}
                                                                         ,
                                                                     </span>
                                                                     <span>

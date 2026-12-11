@@ -68,6 +68,7 @@ export interface FlexiEngagementAssignmentRow {
     resolvedEndDate?: string | null
     timeLeftDays?: number | null
     isOverdue: boolean
+    /** Legacy duration in months; prefer durationWeeks (see flexi-duration.utils). */
     durationMonths?: number | null
     durationWeeks?: number | null
     durationStartDate?: string | null
@@ -85,6 +86,7 @@ export interface FlexiEngagementDetailResponse {
     requiredMemberCount?: number | null
     assignedMemberCount: number
     skills: FlexiSkillReference[]
+    /** Legacy duration in months; prefer durationWeeks (see flexi-duration.utils). */
     durationMonths?: number | null
     durationWeeks?: number | null
     durationStartDate?: string | null
@@ -177,6 +179,7 @@ export interface FlexiMemberDetailResponse {
     resolvedEndDate?: string | null
     timeLeftDays?: number | null
     isOverdue: boolean
+    /** Legacy duration in months; prefer durationWeeks (see flexi-duration.utils). */
     durationMonths?: number | null
     durationWeeks?: number | null
     durationStartDate?: string | null
@@ -208,6 +211,7 @@ export interface FlexiMemberHistoryItemResponse {
     timeLeftDays?: number | null
     isOverdue: boolean
     completedAt?: string | null
+    /** Legacy duration in months; prefer durationWeeks (see flexi-duration.utils). */
     durationMonths?: number | null
     durationWeeks?: number | null
     durationStartDate?: string | null

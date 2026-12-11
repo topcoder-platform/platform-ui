@@ -30,6 +30,7 @@ import {
     getFlexiMemberList,
     getFlexiMemberSummary,
 } from '../../../../lib'
+import { formatFlexiDuration } from '../../../../lib/utils/flexi-duration.utils'
 import { MemberHistoryModal } from '../MemberHistoryModal'
 import styles from '../../FlexiTalentPage/FlexiTalentPage.module.scss'
 
@@ -236,23 +237,10 @@ function formatDetailTiming(
  * Formats backend duration fields for right-rail detail display.
  *
  * @param detail Member detail returned by the detail endpoint.
- * @returns Duration label, computed month/week label, or fallback text.
+ * @returns Duration in weeks, backend duration label, or fallback text.
  */
 function formatDuration(detail: FlexiMemberDetail): string {
-    if (detail.durationLabel) {
-        return detail.durationLabel
-    }
-
-    const durationParts = [
-        detail.durationMonths ? `${detail.durationMonths} mo` : '',
-        detail.durationWeeks ? `${detail.durationWeeks} wk` : '',
-    ].filter(Boolean)
-
-    if (durationParts.length > 0) {
-        return durationParts.join(' ')
-    }
-
-    return 'Not set'
+    return formatFlexiDuration(detail) || 'Not set'
 }
 
 /**

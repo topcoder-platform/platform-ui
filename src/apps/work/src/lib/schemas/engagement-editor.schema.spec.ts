@@ -52,7 +52,7 @@ function createAssignmentDetails(
 ): NonNullable<EngagementEditorSchemaData['assignmentDetails']>[number] {
     return {
         agreementRate: '3000',
-        durationMonths: '3',
+        durationWeeks: '12.4',
         memberHandle,
         ratePerHour: '75',
         standardHoursPerDay: '8',
@@ -94,6 +94,26 @@ describe('engagementEditorSchema', () => {
         expect(await withDetails('480.5'))
             .not.toContain(missingDetails)
         expect(await withDetails('0'))
+            .toContain(missingDetails)
+    })
+
+    it('accepts decimal assignment durations in weeks up to 2 decimal places', async () => {
+        const withDuration = (durationWeeks?: string): Promise<string[]> => getValidationMessages({
+            ...createValidFormValues(),
+            assignedMemberHandles: ['testaws1'],
+            assignmentDetails: [{ ...createAssignmentDetails('testaws1'), durationWeeks }],
+            isPrivate: true,
+            requiredMemberCount: 1,
+        })
+        const missingDetails = 'Assignment details are required for the assigned member.'
+
+        expect(await withDuration('12.45'))
+            .not.toContain(missingDetails)
+        expect(await withDuration('8'))
+            .not.toContain(missingDetails)
+        expect(await withDuration('12.456'))
+            .toContain(missingDetails)
+        expect(await withDuration(undefined))
             .toContain(missingDetails)
     })
 

@@ -19,7 +19,8 @@ export interface EngagementAssignment {
     ratePerHour?: string
     standardHoursPerWeek?: number
     standardHoursPerDay?: number
-    durationMonths?: number
+    /** Assignment duration in weeks (up to 2 decimals). */
+    durationWeeks?: number
     otherRemarks?: string
     startDate?: string
     endDate?: string

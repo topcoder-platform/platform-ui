@@ -260,7 +260,7 @@ jest.mock('./EngagementPrivateSection', () => ({
             assignedMemberHandles[1] = 'new_member'
             assignmentDetails[1] = {
                 agreementRate: '400',
-                durationMonths: '12',
+                durationWeeks: '12',
                 memberHandle: 'new_member',
                 paymentCycle: 'WEEKLY',
                 ratePerHour: '10',
@@ -787,7 +787,7 @@ describe('EngagementEditorForm', () => {
         const user = userEvent.setup()
         const activeAssignment = {
             agreementRate: '800',
-            durationMonths: 3,
+            durationWeeks: 13,
             endDate: '',
             engagementId: 'engagement-history',
             id: 'assignment-active',
@@ -906,7 +906,7 @@ describe('EngagementEditorForm', () => {
         const user = userEvent.setup()
         const activeAssignment = {
             agreementRate: '800',
-            durationMonths: 1,
+            durationWeeks: 4.33,
             endDate: '',
             engagementId: 'engagement-private',
             id: 'assignment-active',
@@ -1009,7 +1009,7 @@ describe('EngagementEditorForm', () => {
         const user = userEvent.setup()
         const completedAssignment = {
             agreementRate: '800',
-            durationMonths: 3,
+            durationWeeks: 13,
             endDate: '2026-05-31T00:00:00.000Z',
             engagementId: 'engagement-completed',
             id: 'assignment-completed',

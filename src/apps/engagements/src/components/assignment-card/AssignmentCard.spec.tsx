@@ -185,7 +185,7 @@ describe('AssignmentCard', () => {
                 engagement={engagement}
                 assignment={{
                     ...assignment,
-                    durationMonths: 6,
+                    durationWeeks: 12.4,
                     paymentCycle: 'MONTHLY',
                     startDate: '2026-11-02T00:00:00.000Z',
                 }}
@@ -212,7 +212,7 @@ describe('AssignmentCard', () => {
                 'Payment cycle',
             ])
         expect(within(dialog)
-            .getByText('6 months'))
+            .getByText('12.4 weeks'))
             .toBeInTheDocument()
         expect(within(dialog)
             .getByText('$20.30'))
