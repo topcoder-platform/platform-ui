@@ -79,7 +79,7 @@ const STATUS_OPTIONS: SelectOption[] = [
 
 const DEFAULT_STATUS = 'ASSIGNED'
 
-type SortField = 'lastPaidAt' | 'paymentCycle' | 'wiproIdEndDate'
+type SortField = 'endDate' | 'hoursLeft' | 'lastPaidAt' | 'paymentCycle' | 'wiproIdEndDate'
 
 type SortOrder = 'asc' | 'desc'
 
@@ -92,8 +92,8 @@ const columns: ColumnDefinition[] = [
     { label: 'Assignee' },
     { label: 'Account' },
     { label: 'Status' },
-    { label: 'Hours Left' },
-    { label: 'End Date' },
+    { label: 'Hours Left', sortField: 'hoursLeft' },
+    { label: 'End Date', sortField: 'endDate' },
     { label: 'Wipro ID End Date', sortField: 'wiproIdEndDate' },
     { label: 'Last Paid Date', sortField: 'lastPaidAt' },
     { label: 'Payment Cycle', sortField: 'paymentCycle' },
@@ -154,34 +154,6 @@ function toTimestamp(value?: string): number | undefined {
     return Number.isNaN(timestamp) ? undefined : timestamp
 }
 
-function getSortValue(row: EngagementAssignmentRow, sortField: SortField): number | undefined {
-    if (sortField === 'paymentCycle') {
-        return PAYMENT_CYCLE_ORDER[normalizeStatus(getAssignmentPaymentCycle(row.assignment))]
-    }
-
-    return toTimestamp(row.assignment[sortField])
-}
-
-/** Sorts by the given field; rows without a value go last in either direction. */
-function sortRows(
-    rows: EngagementAssignmentRow[],
-    sortField: SortField,
-    sortOrder: SortOrder,
-): EngagementAssignmentRow[] {
-    const direction = sortOrder === 'asc' ? 1 : -1
-
-    return [...rows].sort((rowA, rowB) => {
-        const valueA = getSortValue(rowA, sortField)
-        const valueB = getSortValue(rowB, sortField)
-
-        if (valueA === undefined || valueB === undefined) {
-            return (valueA === undefined ? 1 : 0) - (valueB === undefined ? 1 : 0)
-        }
-
-        return (valueA - valueB) * direction
-    })
-}
-
 /**
  * Hours processed for payment per assignment id, from the finance API. `null` marks a failed lookup,
  * so the cell can say so instead of showing a wrong number; a missing key is still loading.
@@ -230,6 +202,62 @@ function formatHoursLeft(assignment: Assignment, processedHoursById: ProcessedHo
 
     return hoursLeft === undefined ? '-' : String(hoursLeft)
 }
+
+/** Hours left for sorting; undefined while it loads, when it is unavailable, or without total hours. */
+function getHoursLeftSortValue(
+    assignment: Assignment,
+    processedHoursById: ProcessedHoursById,
+): number | undefined {
+    const processedHours = processedHoursById[String(assignment.id)]
+
+    return processedHours === undefined || processedHours === null
+        ? undefined
+        : calculateAssignmentHoursLeft(assignment, processedHours)
+}
+
+function getSortValue(
+    row: EngagementAssignmentRow,
+    sortField: SortField,
+    processedHoursById: ProcessedHoursById,
+): number | undefined {
+    if (sortField === 'paymentCycle') {
+        return PAYMENT_CYCLE_ORDER[normalizeStatus(getAssignmentPaymentCycle(row.assignment))]
+    }
+
+    if (sortField === 'hoursLeft') {
+        return getHoursLeftSortValue(row.assignment, processedHoursById)
+    }
+
+    if (sortField === 'endDate') {
+        return toTimestamp(getAssignmentEndDate(row.assignment))
+    }
+
+    return toTimestamp(row.assignment[sortField])
+}
+
+/** Sorts by the given field; rows without a value go last in either direction. */
+function sortRows(
+    rows: EngagementAssignmentRow[],
+    sortField: SortField,
+    sortOrder: SortOrder,
+    processedHoursById: ProcessedHoursById,
+): EngagementAssignmentRow[] {
+    const direction = sortOrder === 'asc' ? 1 : -1
+
+    return [...rows].sort((rowA, rowB) => {
+        const valueA = getSortValue(rowA, sortField, processedHoursById)
+        const valueB = getSortValue(rowB, sortField, processedHoursById)
+
+        if (valueA === undefined || valueB === undefined) {
+            return (valueA === undefined ? 1 : 0) - (valueB === undefined ? 1 : 0)
+        }
+
+        return (valueA - valueB) * direction
+    })
+}
+
+/** Finance lookups run this many at a time, so sorting a long list by hours left does not flood it. */
+const PROCESSED_HOURS_BATCH_SIZE = 10
 
 function matchesText(value: string, filter: string): boolean {
     return !filter || value.toLowerCase()
@@ -339,6 +367,12 @@ export const EngagementAssignmentsTable: FC<EngagementAssignmentsTableProps> = (
     const [perPage, setPerPage] = useState<number>(PAGE_SIZE)
     const [sortField, setSortField] = useState<SortField | undefined>(undefined)
     const [sortOrder, setSortOrder] = useState<SortOrder>('asc')
+    // Hours left needs each assignment's paid hours from finance, so they are fetched only for the rows
+    // on screen that have total hours - or for every filtered row while sorting by hours left - once
+    // each, and kept for when the user pages back.
+    const [processedHoursById, setProcessedHoursById] = useState<ProcessedHoursById>({})
+    const requestedIdsRef = useRef<Set<string>>(new Set())
+    const mountedRef = useRef<boolean>(true)
 
     const filteredRows = useMemo(() => {
         const projectNameFilter = projectNameInput.trim()
@@ -354,20 +388,14 @@ export const EngagementAssignmentsTable: FC<EngagementAssignmentsTableProps> = (
                 || matchesText(row.customerName, projectNameFilter))
             .filter(row => matchesText(String(row.engagement.title || ''), engagementTitleFilter))
 
-        return sortField ? sortRows(rows, sortField, sortOrder) : rows
-    }, [engagementTitleInput, projectNameInput, props.rows, sortField, sortOrder, status])
+        return sortField ? sortRows(rows, sortField, sortOrder, processedHoursById) : rows
+    }, [engagementTitleInput, processedHoursById, projectNameInput, props.rows, sortField, sortOrder, status])
 
     const paginatedRows = useMemo(() => {
         const start = (page - 1) * perPage
 
         return filteredRows.slice(start, start + perPage)
     }, [filteredRows, page, perPage])
-
-    // Hours left needs each assignment's paid hours from finance, so they are only fetched for the
-    // rows on screen that have total hours, once each, and kept for when the user pages back.
-    const [processedHoursById, setProcessedHoursById] = useState<ProcessedHoursById>({})
-    const requestedIdsRef = useRef<Set<string>>(new Set())
-    const mountedRef = useRef<boolean>(true)
 
     useEffect(() => {
         mountedRef.current = true
@@ -378,7 +406,7 @@ export const EngagementAssignmentsTable: FC<EngagementAssignmentsTableProps> = (
     }, [])
 
     useEffect(() => {
-        const assignmentIds = paginatedRows
+        const assignmentIds = (sortField === 'hoursLeft' ? filteredRows : paginatedRows)
             .map(row => row.assignment)
             .filter(assignment => getAssignmentTotalHours(assignment) !== undefined)
             .map(assignment => String(assignment.id))
@@ -390,21 +418,34 @@ export const EngagementAssignmentsTable: FC<EngagementAssignmentsTableProps> = (
 
         assignmentIds.forEach(assignmentId => requestedIdsRef.current.add(assignmentId))
 
-        Promise.all(assignmentIds.map(async assignmentId => {
-            try {
-                const payments = await fetchAssignmentPaymentSplits(assignmentId)
-                return [assignmentId, sumProcessedPaymentHours(payments)] as const
-            } catch {
-                // eslint-disable-next-line unicorn/no-null
-                return [assignmentId, null] as const
-            }
-        }))
-            .then(entries => {
-                if (mountedRef.current) {
-                    setProcessedHoursById(current => ({ ...current, ...Object.fromEntries(entries) }))
+        async function loadBatch(batch: string[]): Promise<void> {
+            const entries = await Promise.all(batch.map(async assignmentId => {
+                try {
+                    const payments = await fetchAssignmentPaymentSplits(assignmentId)
+                    return [assignmentId, sumProcessedPaymentHours(payments)] as const
+                } catch {
+                    // eslint-disable-next-line unicorn/no-null
+                    return [assignmentId, null] as const
                 }
-            })
-    }, [paginatedRows])
+            }))
+
+            if (mountedRef.current) {
+                setProcessedHoursById(current => ({ ...current, ...Object.fromEntries(entries) }))
+            }
+        }
+
+        // Batches run one after another and each shows as soon as it lands.
+        const batches: string[][] = []
+        for (let index = 0; index < assignmentIds.length; index += PROCESSED_HOURS_BATCH_SIZE) {
+            batches.push(assignmentIds.slice(index, index + PROCESSED_HOURS_BATCH_SIZE))
+        }
+
+        batches.reduce(
+            (previous, batch) => previous.then(() => (mountedRef.current ? loadBatch(batch) : undefined)),
+            Promise.resolve(),
+        )
+            .catch(() => undefined)
+    }, [filteredRows, paginatedRows, sortField])
 
     useEffect(() => {
         const totalPages = Math.max(1, Math.ceil(filteredRows.length / perPage))

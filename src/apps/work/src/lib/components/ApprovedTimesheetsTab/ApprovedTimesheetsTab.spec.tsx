@@ -36,6 +36,15 @@ jest.mock('~/libs/ui', () => ({
         ExternalLinkIcon: () => <></>,
         SearchIcon: () => <span>search-icon</span>,
     },
+    InputCheckbox: (props: { checked: boolean, label: string, onClick: () => void }) => (
+        <input
+            aria-label={props.label}
+            checked={props.checked}
+            onChange={() => undefined}
+            onClick={props.onClick}
+            type='checkbox'
+        />
+    ),
     Tooltip: (props: { children: JSX.Element, content: string }) => (
         <span data-tooltip={props.content}>{props.children}</span>
     ),
@@ -197,6 +206,56 @@ describe('ApprovedTimesheetsTab', () => {
                 engagement: 'Data',
                 page: 1,
             })))
+    })
+
+    it('hides paid timesheets by default and lists them once unchecked', () => {
+        render(<ApprovedTimesheetsTab />)
+
+        const hidePaid = screen.getByLabelText('Hide Paid Timesheets') as HTMLInputElement
+        expect(hidePaid.checked)
+            .toBe(true)
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(expect.objectContaining({ includePaid: undefined }))
+
+        fireEvent.click(hidePaid)
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(expect.objectContaining({ includePaid: true, page: 1 }))
+        expect((screen.getByLabelText('Hide Paid Timesheets') as HTMLInputElement).checked)
+            .toBe(false)
+    })
+
+    it('does not let a paid timesheet be selected, alone or with the page', () => {
+        mockedUseFetch.mockReturnValue({
+            error: undefined,
+            isLoading: false,
+            meta: { page: 1, perPage: 50, totalCount: 2, totalPages: 1 },
+            mutate,
+            rows: [
+                buildRow(),
+                buildRow({
+                    assigneeHandle: 'janedoe',
+                    id: 'row-paid',
+                    paid: true,
+                    paidAt: '2026-10-20T10:00:00.000Z',
+                    paymentReference: 'win-1',
+                }),
+            ],
+        } as never)
+
+        render(<ApprovedTimesheetsTab />)
+
+        const paidRow = screen.getByText('janedoe')
+            .closest('tr') as HTMLElement
+        expect(paidRow.querySelector('input[type="checkbox"]'))
+            .toBeNull()
+        expect(paidRow.textContent)
+            .toContain('Paid')
+
+        fireEvent.click(screen.getByLabelText('Select all approved timesheets on this page'))
+
+        expect(screen.getByText('1 selected'))
+            .toBeTruthy()
     })
 
     it('disables Pay until a timesheet is selected', () => {

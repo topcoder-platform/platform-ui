@@ -1,6 +1,6 @@
 /**
  * One approval on the Approved Timesheets tab: the unpaid entries one approver approved together on
- * one assignment.
+ * one assignment. With paid timesheets shown, an approval's paid entries are their own row, per payment.
  */
 export interface ApprovedTimesheetRow {
     agreementRate: string | null
@@ -14,14 +14,19 @@ export interface ApprovedTimesheetRow {
     assignmentId: string
     engagementId: string
     engagementTitle: string
-    /** The approved, unpaid entries a payment for this row consumes. */
+    /** The approved, unpaid entries a payment for this row consumes; for a paid row, the entries paid. */
     entryIds: string[]
-    /** Approved, unpaid hours in this approval. */
+    /** Approved, unpaid hours in this approval; for a paid row, the hours paid. */
     hours: number
     /** Assignment total hours minus processed payment hours; null without a total or when unavailable. */
     hoursLeft: number | null
     id: string
+    /** True when the entries were already paid: such a row must not be paid again. */
+    paid?: boolean
+    paidAt?: string | null
     paymentCycle: string
+    /** Finance payment the entries were paid with; null for an unpaid row. */
+    paymentReference?: string | null
     projectId: string
     projectName: string | null
     ratePerHour: string | null
@@ -38,6 +43,8 @@ export interface ApprovedTimesheetQuery {
     engagement?: string
     /** Leaves out the test projects the API is configured with. */
     excludeTestProjects?: boolean
+    /** Also lists approvals that were already paid. */
+    includePaid?: boolean
     page?: number
     perPage?: number
 }
