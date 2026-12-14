@@ -7,6 +7,7 @@ import { getRatingColor } from '~/libs/core'
 import { MemberProfileSummary } from '../models'
 import { getMemberProfileByHandle } from '../services'
 import { memberProfileUrl } from '../utils'
+import { remarkEscapeForumHtml } from '../utils/forum-html.utils'
 import { rehypeForumMentions } from '../utils/forum-mention.utils'
 
 import { ChallengeMarkdown } from './ChallengeMarkdown'
@@ -36,7 +37,11 @@ const FORUM_COMPONENTS: Components = {
         const handle = props.node.properties?.['data-forum-mention']
         return typeof handle === 'string'
             ? <ForumMention handle={handle} />
-            : <a href={props.href} title={props.title}>{props.children}</a>
+            : (
+                <a href={props.href} rel='nofollow noopener noreferrer' title={props.title}>
+                    {props.children}
+                </a>
+            )
     },
     p: props => (
         <p style={{ textAlign: props.node.properties?.align as 'left' | 'center' | 'right' }}>
@@ -52,6 +57,7 @@ const FORUM_COMPONENTS: Components = {
 
 /**
  * Renders safe forum Markdown with rating-colored mentions in posts, excerpts, and previews.
+ * Authored raw HTML other than the editor's formatting tags is displayed as text.
  * @param props authored Markdown content.
  * @returns sanitized Markdown with mention links outside code and existing links.
  * @throws Does not throw.
@@ -61,5 +67,6 @@ export const ForumMarkdown: FC<{ markdown: string }> = props => (
         components={FORUM_COMPONENTS}
         markdown={props.markdown}
         rehypePlugins={[rehypeForumMentions]}
+        remarkPlugins={[remarkEscapeForumHtml]}
     />
 )

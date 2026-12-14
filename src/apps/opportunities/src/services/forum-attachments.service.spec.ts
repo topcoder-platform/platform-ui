@@ -1,16 +1,18 @@
-import { pickFiles, uploadFile } from '~/libs/shared/lib/services/s3-upload'
+import { pickFiles, requestUploadScan, uploadFile } from '~/libs/shared/lib/services/s3-upload'
 
 import { pickForumAttachments, uploadForumAttachment } from './forum-attachments.service'
 
 jest.mock('~/libs/shared/lib/services/s3-upload', () => ({
-    pickFiles: jest.fn(), uploadFile: jest.fn(),
+    pickFiles: jest.fn(), requestUploadScan: jest.fn(), uploadFile: jest.fn(),
 }), { virtual: true })
 
 describe('forum attachments', () => {
     beforeEach(() => {
         (uploadFile as jest.Mock).mockImplementation(async file => ({
-            filename: file.name, mimetype: file.type, url: 'https://files.example/file',
-        }))
+            filename: file.name, mimetype: file.type, uploadToken: 'grant', url: 'https://files.example/file',
+        }));
+        (requestUploadScan as jest.Mock).mockReset()
+            .mockResolvedValue('pending')
     })
     it('uploads XML as a downloadable attachment without modifying its bytes', async () => {
         const file = new File(['<document/>'], 'document.xml', { type: 'application/xml' })
@@ -22,11 +24,22 @@ describe('forum attachments', () => {
         await expect(uploadForumAttachment(new File(['image'], 'a[bad].png', { type: 'image/png' })))
             .resolves.toBe('![abad.png](<https://files.example/file>)')
     })
-    it('uses download links for active content and rejects insecure URLs', async () => {
-        await expect(uploadForumAttachment(new File(['<svg/>'], 'image.svg', { type: 'image/svg+xml' })))
-            .resolves.toBe('[image.svg](<https://files.example/file>)');
+    it('rejects active content before uploading and rejects insecure URLs', async () => {
+        await Promise.all(['image.svg', 'page.html', 'run.exe', 'noextension'].map(name => (
+            expect(uploadForumAttachment(new File(['x'], name))).rejects.toThrow('not allowed')
+        )))
+
+        expect(uploadFile).not.toHaveBeenCalled();
         (uploadFile as jest.Mock).mockResolvedValue({ url: 'http://insecure.example/file' })
-        await expect(uploadForumAttachment(new File(['x'], 'file'))).rejects.toThrow('invalid attachment URL')
+        await expect(uploadForumAttachment(new File(['x'], 'file.txt'))).rejects.toThrow('invalid attachment URL')
+    })
+    it('submits each completed upload for malware scanning and rejects infected files', async () => {
+        await uploadForumAttachment(new File(['x'], 'notes.txt', { type: 'text/plain' }))
+        expect(requestUploadScan)
+            .toHaveBeenCalledWith(expect.objectContaining({ uploadToken: 'grant' }));
+        (requestUploadScan as jest.Mock).mockResolvedValueOnce('infected')
+        await expect(uploadForumAttachment(new File(['x'], 'eicar.zip', { type: 'application/zip' })))
+            .rejects.toThrow('failed the malware scan')
     })
     it('rejects empty files before uploading', async () => {
         await expect(uploadForumAttachment(new File([], 'empty.txt'))).rejects.toThrow('25 MB')
@@ -40,6 +53,10 @@ describe('forum attachments', () => {
         await expect(pickForumAttachments()).resolves.toBe(
             '![image.png](<https://files.example/image>)\n[notes.txt](<https://files.example/text>)',
         )
+        expect(requestUploadScan)
+            .toHaveBeenCalledTimes(2)
+        expect((pickFiles as jest.Mock).mock.calls[0][0].allowedFileTypes)
+            .not.toContain('.svg')
         await expect(pickForumAttachments()).resolves.toBe('')
     })
 })
