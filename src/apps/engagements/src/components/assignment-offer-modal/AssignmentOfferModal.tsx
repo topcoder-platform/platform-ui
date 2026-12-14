@@ -120,7 +120,7 @@ const AssignmentOfferModal: FC<AssignmentOfferModalProps> = (
                             <span className={styles.metaValue}>{startDateLabel}</span>
                         </div>
                         <div className={styles.metaItem}>
-                            <span className={styles.metaLabel}>Duration (in months)</span>
+                            <span className={styles.metaLabel}>Duration (in Weeks)</span>
                             <span className={styles.metaValue}>{durationWeeksLabel}</span>
                         </div>
                         <div className={styles.metaItem}>
