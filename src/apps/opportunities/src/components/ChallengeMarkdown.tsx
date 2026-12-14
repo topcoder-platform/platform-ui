@@ -27,6 +27,7 @@ export interface ChallengeTocItem {
 interface ChallengeMarkdownProps {
     components?: Components
     rehypePlugins?: ReactMarkdownOptions['rehypePlugins']
+    remarkPlugins?: ReactMarkdownOptions['remarkPlugins']
     markdown: string
     onTableOfContents?: (items: ChallengeTocItem[]) => void
 }
@@ -173,6 +174,7 @@ export const ChallengeMarkdown: FC<ChallengeMarkdownProps> = props => {
                 remarkPlugins={[
                     [remarkGfm, { singleTilde: false }],
                     remarkBreaks,
+                    ...(props.remarkPlugins ?? []),
                 ]}
             >
                 {props.markdown}

@@ -17,6 +17,8 @@ export interface UploadedFile {
     originalFilename: string
     mimetype: string
     size: number
+    /** Upload grant, used to request server-side follow-up such as malware scanning. */
+    uploadToken: string
 }
 
 interface UploadSession {
@@ -54,6 +56,7 @@ function uploadedFile(file: UppyFile<UploadMeta, AwsBody>): UploadedFile {
         originalFile: file.data instanceof Blob ? file.data : undefined,
         originalFilename: file.name || 'file',
         size: file.size || 0,
+        uploadToken: session.token,
         url: session.url,
     }
 }
@@ -111,6 +114,22 @@ async function createUploader(options: UploadOptions): Promise<UppyInstance<Uplo
     })
     uppy.on('progress', progress => options.onProgress?.(Math.min(99, Math.round(progress))))
     return uppy
+}
+
+export type UploadScanStatus = 'clean' | 'infected' | 'pending'
+
+/**
+ * Submits a completed upload for server-side malware scanning (forum attachments).
+ * @param file completed upload returned by uploadFile or pickFiles.
+ * @returns the current verdict; files are only served once `clean`.
+ * @throws Error when the upload API rejects the request.
+ */
+export async function requestUploadScan(file: UploadedFile): Promise<UploadScanStatus> {
+    const result = await xhrPostAsync<{ token: string }, { status: UploadScanStatus }>(
+        `${apiUrl()}/scans`,
+        { token: file.uploadToken },
+    )
+    return result.status
 }
 
 /** Upload one local file while retaining the calling form's simple native file input. */

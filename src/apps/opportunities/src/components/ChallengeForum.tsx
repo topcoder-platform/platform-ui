@@ -719,6 +719,7 @@ export const MarkdownEditor: FC<MarkdownEditorProps> = props => {
     currentValue.current = props.value
     const [uploading, setUploading] = useState(false)
     const [uploadError, setUploadError] = useState<string>()
+    const [scanNotice, setScanNotice] = useState(false)
     const [expanded, setExpanded] = useState(false)
 
     /** Uploads the selected file and appends its Markdown to the latest editor value.
@@ -736,6 +737,7 @@ export const MarkdownEditor: FC<MarkdownEditorProps> = props => {
             }
 
             props.onChange(value)
+            setScanNotice(true)
         } catch (error) {
             setUploadError(forumErrorMessage(error))
         } finally {
@@ -863,6 +865,11 @@ export const MarkdownEditor: FC<MarkdownEditorProps> = props => {
                 )}
             </div>
             {uploading && <p role='status'>Uploading attachment…</p>}
+            {scanNotice && !uploading && !uploadError && (
+                <p role='status'>
+                    Attachments become available once their malware scan completes, usually within a minute.
+                </p>
+            )}
             {uploadError && (
                 <p className={styles.actionError} role='alert'>
                     {uploadError}
