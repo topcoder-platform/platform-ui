@@ -2,45 +2,96 @@ name: Trivy Scanner
 
 on:
   push:
-    branches:
-      - main
-      - master
-      - prod
-      - dev
-      - develop
   pull_request:
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
+  actions: read
   security-events: write
 
 jobs:
   trivy-scan:
     name: Trivy SAST and SCA
+    if: github.event_name != 'push' || !github.event.deleted
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run Trivy scanner in repo mode
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          version: "v0.73.0"
+          persist-credentials: false
+
+      - name: Scan source and dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_INCLUDE_DEV_DEPS: "true"
+        with:
+          version: "v0.77.0"
           scan-type: "fs"
           scan-ref: "."
-          ignore-unfixed: true
           format: "sarif"
           output: "trivy-results.sarif"
-          severity: "CRITICAL,HIGH,UNKNOWN"
+          severity: "CRITICAL,HIGH,MEDIUM,LOW,UNKNOWN"
           limit-severities-for-sarif: true
           scanners: vuln,secret,misconfig,license
-          trivyignores: ".trivyignore.yaml"
           github-pat: ${{ secrets.GITHUB_TOKEN }}
+          trivyignores: ".trivyignore.yaml"
 
-      - name: Upload Trivy scan results to GitHub Security tab
-        if: always()
-        uses: github/codeql-action/upload-sarif@v4
+      - name: Report findings
+        shell: bash
+        run: |
+          jq -e '.runs | length > 0 and all(.[]; .tool.driver.name == "Trivy")' trivy-results.sarif > /dev/null
+          count=$(jq '[.runs[].results[]?] | length' trivy-results.sarif)
+          priority=$(jq '[.runs[] | .tool.driver.rules as $rules | .results[]? |
+            select($rules[.ruleIndex].properties.tags | any(. == "CRITICAL" or . == "HIGH" or . == "MEDIUM"))] | length' trivy-results.sarif)
+          echo "Trivy reported $count finding(s), including $priority medium or higher." >> "$GITHUB_STEP_SUMMARY"
+          if (( priority > 0 )); then
+            echo "::warning::Trivy reported $priority medium or higher finding(s). Review the security scan."
+          fi
+
+      - name: Publish Trivy results to code scanning
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
-          sarif_file: "trivy-results.sarif"
+          sarif_file: trivy-results.sarif
+
+      - name: Check intermediate commits in the push
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Keep Code Scanning attached to the tip. Summarize earlier snapshots by SHA.
+          list="$RUNNER_TEMP/trivy-commits"
+          jq -r --arg tip "$GITHUB_SHA" '.commits[].id | select(. != $tip)' "$GITHUB_EVENT_PATH" > "$list"
+          mapfile -t commits < "$list"
+          if (( ${#commits[@]} == 0 )); then exit 0; fi
+          for sha in "${commits[@]}"; do
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          done
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            fetch --quiet --no-tags --depth=1 origin "${commits[@]}"
+          unset GH_TOKEN
+          export TRIVY_CACHE_DIR="$GITHUB_WORKSPACE/.cache/trivy"
+          tree="$RUNNER_TEMP/trivy-snapshot"
+          report="$RUNNER_TEMP/trivy-snapshot.sarif"
+          for sha in "${commits[@]}"; do
+            git worktree add --quiet --detach "$tree" "$sha"
+            ignore=()
+            if [[ -f "$tree/.trivyignore.yaml" ]]; then ignore=(--ignorefile .trivyignore.yaml); fi
+            (cd "$tree" && trivy fs "${ignore[@]}" --include-dev-deps --scanners vuln,secret,misconfig,license \
+              --severity CRITICAL,HIGH,MEDIUM,UNKNOWN --format sarif --output "$report" .)
+            git worktree remove --force "$tree"
+            count=$(jq -e '[.runs[].results[]?] | length' "$report")
+            echo "Commit $sha — $count finding(s)" >> "$GITHUB_STEP_SUMMARY"
+            if (( count > 0 )); then
+              echo "::warning::Trivy reported $count finding(s) in $sha"
+              jq -r '.runs[].results[]?.ruleId' "$report" |
+                LC_ALL=C sed 's/[^a-zA-Z0-9.:@_+\/-]/_/g' | sort | uniq -c |
+                sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          if jq -e '.commits | length >= 2048' "$GITHUB_EVENT_PATH" > /dev/null; then
+            echo "::error::Push reached the event commit limit. Verify the full range separately."
+            exit 1
+          fi
