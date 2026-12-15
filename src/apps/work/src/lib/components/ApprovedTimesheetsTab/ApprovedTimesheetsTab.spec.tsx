@@ -258,6 +258,45 @@ describe('ApprovedTimesheetsTab', () => {
             .toBeTruthy()
     })
 
+    it('labels a paid timesheet with its payment status, and still does not let it be selected', () => {
+        mockedUseFetch.mockReturnValue({
+            error: undefined,
+            isLoading: false,
+            meta: { page: 1, perPage: 50, totalCount: 2, totalPages: 1 },
+            mutate,
+            rows: [
+                buildRow({
+                    assigneeHandle: 'cancelleduser',
+                    id: 'row-cancelled',
+                    paid: true,
+                    paymentReference: 'win-1',
+                    paymentStatus: 'CANCELLED',
+                }),
+                buildRow({
+                    assigneeHandle: 'onholduser',
+                    id: 'row-on-hold',
+                    paid: true,
+                    paymentReference: 'win-2',
+                    paymentStatus: 'ON_HOLD_ADMIN',
+                }),
+            ],
+        } as never)
+
+        render(<ApprovedTimesheetsTab />)
+
+        const cancelledRow = screen.getByText('cancelleduser')
+            .closest('tr') as HTMLElement
+        expect(cancelledRow.textContent)
+            .toContain('Cancelled')
+        expect(cancelledRow.textContent)
+            .not.toContain('Paid')
+        expect(cancelledRow.querySelector('input[type="checkbox"]'))
+            .toBeNull()
+        expect(screen.getByText('onholduser')
+            .closest('tr')?.textContent)
+            .toContain('On Hold Admin')
+    })
+
     it('disables Pay until a timesheet is selected', () => {
         render(<ApprovedTimesheetsTab />)
 

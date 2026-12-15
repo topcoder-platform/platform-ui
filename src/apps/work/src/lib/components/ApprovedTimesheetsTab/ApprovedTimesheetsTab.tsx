@@ -22,7 +22,11 @@ import {
     ApprovedTimesheetPaymentResult,
     createApprovedTimesheetPayments,
 } from '../../services/approved-timesheet-payments.service'
-import { formatApprovedTimesheetWorkPeriod } from '../../utils/approved-timesheet.utils'
+import {
+    formatApprovedTimesheetWorkPeriod,
+    getApprovedTimesheetPaymentLabel,
+    isUnsuccessfulApprovedTimesheetPayment,
+} from '../../utils/approved-timesheet.utils'
 import {
     showErrorToast,
     showSuccessToast,
@@ -266,7 +270,15 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
             <tr key={row.id} className={row.paid ? styles.paidRow : undefined}>
                 <td className={styles.checkboxCell}>
                     {row.paid
-                        ? <span className={styles.paidLabel}>Paid</span>
+                        ? (
+                            <span
+                                className={isUnsuccessfulApprovedTimesheetPayment(row.paymentStatus)
+                                    ? `${styles.paidLabel} ${styles.unsuccessfulPayment}`
+                                    : styles.paidLabel}
+                            >
+                                {getApprovedTimesheetPaymentLabel(row.paymentStatus)}
+                            </span>
+                        )
                         : (
                             <input
                                 aria-label={`Select ${row.assigneeHandle} ${formatApprovedTimesheetWorkPeriod(row)}`}
