@@ -87,6 +87,20 @@ describe('Platform UI session recovery', () => {
         expect(mockRender.mock.calls[0][0].type)
             .toBe(Symbol.for('react.strict_mode'))
     })
+    it('lets Accounts renew an otherwise valid expired member on Opportunities', () => {
+        const now = Math.floor(Date.now() / 1000)
+        Object.assign(window.location, { hostname: 'opportunities.topcoder-dev.com', pathname: '/home' });
+        (decodeToken as jest.Mock).mockReturnValue({
+            email_verified: true, exp: now - 1, handle: 'member', iat: now - 86401,
+        })
+        boot()
+        handleOpportunitiesUnauthorized('Bearer cookie')
+        expect(isOpportunitiesGuest())
+            .toBe(false)
+        expect(document.cookie)
+            .toContain('tcjwt=cookie')
+    })
+
     it.each([
         ['www', '/opportunities/challenge/123', 'malformed'],
         ['opportunities', '/challenge/123', 'expired'],

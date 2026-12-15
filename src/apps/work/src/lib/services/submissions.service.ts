@@ -11,7 +11,6 @@ import {
     Submission,
     SubmissionReview,
 } from '../models'
-import { buildAuthHeaders } from '../utils/auth.utils'
 
 const DEFAULT_PAGE = 1
 const DEFAULT_PER_PAGE = 20
@@ -471,12 +470,6 @@ function extractSubmissions(response: unknown): ExtractedSubmissionsPayload {
 
 function createBlobDownloadXhrInstance(): ReturnType<typeof xhrCreateInstance> {
     const blobXhrInstance = xhrCreateInstance()
-    const authorizationHeader = buildAuthHeaders().Authorization
-
-    if (authorizationHeader) {
-        blobXhrInstance.defaults.headers.common.Authorization = authorizationHeader
-    }
-
     blobXhrInstance.defaults.headers.common.Accept = 'application/zip, application/octet-stream'
     blobXhrInstance.defaults.responseType = 'blob'
 

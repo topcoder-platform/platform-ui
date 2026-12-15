@@ -1,5 +1,3 @@
-import cookies from 'browser-cookies'
-
 import { configureConnector, decodeToken, getFreshToken } from '@topcoder-platform/tc-auth-lib'
 import { EnvironmentConfig, ToolTitle } from '~/config'
 
@@ -8,17 +6,12 @@ import { logError } from '../../logger'
 
 import { AuthenticationRegistrationSource } from './authentication-reg-source.enum'
 import { authentication as authenticationUrl } from './authentication-url.config'
-import { CookieKeys } from './cookie-keys.enum'
-import { AuthUser } from './auth-user.model'
 import { hasVerifiedEmail } from './email-verification'
 import { isOpportunitiesGuest } from './opportunities-session'
 import { needsSessionRecovery, sessionRecoveryEvent } from './session-recovery'
 
-interface TokenData {
-    tokenV2?: string
-    tokenV3?: string
-}
-
+let renewalTimer: ReturnType<typeof setTimeout> | undefined
+let pending: Promise<string | undefined> | undefined
 let connectorConfigured = false
 
 function ensureConnector(): void {
@@ -49,59 +42,37 @@ export function getRegistrationSource(
     }
 }
 
-export async function initializeAsync(): Promise<string | undefined> {
-    if (isOpportunitiesGuest(true)) return undefined
-    ensureConnector()
-    return getFreshToken()
-        .then((tokenV3: string) => {
-            if (isOpportunitiesGuest(true, tokenV3)) return {}
-            if (needsSessionRecovery(tokenV3)) {
-                window.dispatchEvent(new Event(sessionRecoveryEvent))
-                return {}
-            }
+async function readSession(): Promise<string | undefined> {
+    try {
+        ensureConnector()
+        const token = await getFreshToken()
+        if (!token || isOpportunitiesGuest(true, token)) return undefined
+        if (needsSessionRecovery(token)) {
+            window.dispatchEvent(new Event(sessionRecoveryEvent))
+            return undefined
+        }
 
-            if (!tokenV3 || !hasVerifiedEmail(decodeToken(tokenV3))) {
-                return {}
-            }
+        const claims = decodeToken(token)
+        if (!hasVerifiedEmail(claims) || !Number.isFinite(claims.exp) || claims.exp * 1000 <= Date.now()) {
+            return undefined
+        }
 
-            const tokenV2: string | null = cookies.get(CookieKeys.tcjwt)
-            return {
-                tokenV2,
-                tokenV3,
-            }
-        })
-        .catch((error: Error) => {
-            logError(error?.message || `${error}` || 'unknown error getting authentication token')
-            return {}
-        })
-        .then((token: TokenData) => {
-            handleRefresh(token)
-            return token.tokenV3
-        })
+        const delay = (claims.exp - EnvironmentConfig.REAUTH_OFFSET) * 1000 - Date.now()
+        renewalTimer = setTimeout(initializeAsync, Math.max(1000, delay))
+        return token
+    } catch (error) {
+        logError(error instanceof Error ? error.message : String(error))
+        return undefined
+    }
 }
 
-function handleRefresh(token: TokenData): number {
-
-    let time: number = Number.MAX_VALUE
-
-    const user: AuthUser = !!token.tokenV3 ? decodeToken(token.tokenV3) : {}
-
-    // if we havea tctv2, use its expiration
-    if (!!token.tokenV2) {
-        time = decodeToken(token.tokenV2).exp
+export async function initializeAsync(): Promise<string | undefined> {
+    if (isOpportunitiesGuest(true)) return undefined
+    if (!pending) {
+        clearTimeout(renewalTimer)
+        pending = readSession()
+            .finally(() => { pending = undefined })
     }
 
-    // if we have a user, take the min btwn
-    // the current time and the uservl expiration
-    if (!!user.exp) {
-        time = Math.min(time, user.exp)
-    }
-
-    if (time < Number.MAX_VALUE) {
-        time = 1000 * (time - EnvironmentConfig.REAUTH_OFFSET)
-        time = Math.max(0, time - Date.now())
-        setTimeout(() => initializeAsync(), time)
-    }
-
-    return time
+    return pending
 }
