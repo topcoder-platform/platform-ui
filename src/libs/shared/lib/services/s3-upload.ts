@@ -119,7 +119,19 @@ async function createUploader(options: UploadOptions): Promise<UppyInstance<Uplo
 export type UploadScanStatus = 'clean' | 'infected' | 'pending'
 
 /**
- * Submits a completed upload for server-side malware scanning (forum attachments).
+ * Purposes whose files the Files API serves only after a malware-scan verdict.
+ * Submissions are scanned by their own pipeline; project and showcase files are not scanned.
+ */
+export const SCANNED_UPLOAD_PURPOSES: ReadonlySet<UploadPurpose> = new Set<UploadPurpose>([
+    'cv',
+    'engagement',
+    'forum',
+    'review',
+    'support',
+])
+
+/**
+ * Submits a completed upload for server-side malware scanning.
  * @param file completed upload returned by uploadFile or pickFiles.
  * @returns the current verdict; files are only served once `clean`.
  * @throws Error when the upload API rejects the request.
@@ -130,6 +142,77 @@ export async function requestUploadScan(file: UploadedFile): Promise<UploadScanS
         { token: file.uploadToken },
     )
     return result.status
+}
+
+/**
+ * Starts the malware scan as soon as an upload completes, so the file is usually
+ * servable by the time someone opens it. Forum code requests (and checks) its own
+ * scans. Failures are ignored: the Files API also starts a scan on first access.
+ * @param purpose upload purpose.
+ * @param files completed uploads.
+ */
+function startScans(purpose: UploadPurpose, files: UploadedFile[]): void {
+    if (purpose === 'forum' || !SCANNED_UPLOAD_PURPOSES.has(purpose)) return
+    files.forEach(file => {
+        requestUploadScan(file)
+            .catch(() => undefined)
+    })
+}
+
+/**
+ * Reads the scan verdict for a Files API download URL without downloading it.
+ * @param url download URL returned for a completed upload.
+ * @returns verdict, or `unavailable` when the upload never completed.
+ * @throws Error when the status request fails.
+ */
+export async function getUploadScanStatus(url: string): Promise<UploadScanStatus | 'unavailable'> {
+    const response = await fetch(`${url}/status`, { cache: 'no-store', credentials: 'omit' })
+    if (!response.ok) throw new Error(`Scan status request failed (${response.status}).`)
+    const body = await response.json() as { status?: UploadScanStatus | 'unavailable' }
+    return body.status ?? 'pending'
+}
+
+const wait = (ms: number, signal?: AbortSignal): Promise<void> => new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => {
+        clearTimeout(timer)
+        reject(cancelled())
+    }, { once: true })
+})
+
+/**
+ * Polls a download URL until its malware scan finishes or the timeout passes.
+ * @param url download URL returned for a completed upload.
+ * @param options polling interval, overall timeout, and cancellation signal.
+ * @returns the final verdict, or `pending` when scanning outlasts the timeout.
+ * @throws Error when every status request fails; DOMException when cancelled.
+ */
+export async function waitForUploadScan(
+    url: string,
+    options: { intervalMs?: number, timeoutMs?: number, signal?: AbortSignal } = {},
+): Promise<UploadScanStatus | 'unavailable'> {
+    const deadline = Date.now() + (options.timeoutMs ?? 90_000)
+    const poll = async (reachedBefore: boolean): Promise<UploadScanStatus | 'unavailable'> => {
+        let error: unknown
+        let reached = reachedBefore
+        try {
+            const status = await getUploadScanStatus(url)
+            if (status !== 'pending') return status
+            reached = true
+        } catch (caught) {
+            error = caught
+        }
+
+        if (Date.now() >= deadline) {
+            if (!reached && error) throw error
+            return 'pending'
+        }
+
+        await wait(options.intervalMs ?? 2_000, options.signal)
+        return poll(reached)
+    }
+
+    return poll(false)
 }
 
 /** Upload one local file while retaining the calling form's simple native file input. */
@@ -155,6 +238,7 @@ export async function uploadFile(file: File, options: UploadOptions): Promise<Up
         // Keep successful uploads at 100% while cleanup runs.
         complete = true
         options.onProgress?.(100)
+        startScans(options.purpose, [uploaded])
         return uploaded
     } finally {
         if (abort) options.signal?.removeEventListener('abort', abort)
@@ -185,6 +269,7 @@ export async function pickFiles(options: UploadOptions): Promise<UploadedFile[]>
                     .map(uploadedFile)
                 uppy.destroy()
                 notifyUploadPicker(false)
+                startScans(options.purpose, files)
                 resolve(files)
             })
             notifyUploadPicker(true)
