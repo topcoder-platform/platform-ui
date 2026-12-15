@@ -27,6 +27,11 @@ export interface ApprovedTimesheetRow {
     paymentCycle: string
     /** Finance payment the entries were paid with; null for an unpaid row. */
     paymentReference?: string | null
+    /**
+     * Finance status of that payment, e.g. PAID, OWED, CANCELLED or FAILED; null for an unpaid row or
+     * when finance could not be read. A paid row cannot be paid again whatever its status.
+     */
+    paymentStatus?: string | null
     projectId: string
     projectName: string | null
     ratePerHour: string | null

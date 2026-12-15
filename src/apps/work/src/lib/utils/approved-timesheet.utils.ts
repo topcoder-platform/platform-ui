@@ -4,9 +4,36 @@ import {
     calculatePaymentAmount,
     getAssignmentRatePerHour,
     getAssignmentStandardHoursPerDay,
+    normalizeAssignmentStatus,
 } from './payment.utils'
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000
+
+/** Finance statuses of a payment that did not reach the member. */
+const UNSUCCESSFUL_PAYMENT_STATUSES = new Set(['CANCELLED', 'FAILED', 'RETURNED'])
+
+/**
+ * The label a paid approved timesheet shows: its payment's finance status, as Payment History shows
+ * it (e.g. `Cancelled`, `On Hold`), or `Paid` when finance did not report one.
+ *
+ * @param paymentStatus finance status of the row's payment.
+ * @returns the display label.
+ */
+export function getApprovedTimesheetPaymentLabel(paymentStatus?: string | null): string {
+    return normalizeAssignmentStatus(paymentStatus ?? '') || 'Paid'
+}
+
+/**
+ * Whether a paid approved timesheet's payment did not go through, so it can be flagged.
+ *
+ * @param paymentStatus finance status of the row's payment.
+ * @returns true for cancelled, failed and returned payments.
+ */
+export function isUnsuccessfulApprovedTimesheetPayment(paymentStatus?: string | null): boolean {
+    return UNSUCCESSFUL_PAYMENT_STATUSES.has(String(paymentStatus ?? '')
+        .trim()
+        .toUpperCase())
+}
 
 export interface ApprovedTimesheetAssigneeSummary {
     /** Standard hours for the weekdays the selected periods cover; undefined when it cannot be derived. */

@@ -140,6 +140,10 @@
     text-transform: uppercase;
 }
 
+.unsuccessfulPayment {
+    color: $red-100;
+}
+
 .engagementTitle,
 .memberHandle {
     color: $black-100;
