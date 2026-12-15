@@ -112,3 +112,12 @@
         text-transform: none;
     }
 }
+
+// Legacy HTML specifications are untrusted. Paint containment clips anything that
+// escapes the description box and makes the article the containing block for any
+// fixed-position descendant, so content can never overlay the surrounding page.
+.htmlDescription {
+    contain: paint;
+    isolation: isolate;
+    overflow-wrap: anywhere;
+}

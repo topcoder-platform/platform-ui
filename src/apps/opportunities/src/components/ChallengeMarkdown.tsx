@@ -6,13 +6,14 @@ import {
     useEffect,
     useMemo,
 } from 'react'
-import DOMPurify from 'dompurify'
 import ReactMarkdown, { Components, Options as ReactMarkdownOptions } from 'react-markdown'
 import type { HeadingProps } from 'react-markdown/lib/ast-to-react'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
+
+import { sanitizeChallengeHtml } from '../utils/challenge-html.utils'
 
 import styles from './ChallengeMarkdown.module.scss'
 
@@ -185,7 +186,8 @@ export const ChallengeMarkdown: FC<ChallengeMarkdownProps> = props => {
 
 /**
  * Renders Challenge API description fields using their declared format.
- * HTML is sanitized after receipt; every other format uses safe Markdown.
+ * HTML is sanitized after receipt (no forms, embeds, or positioning CSS) and
+ * painted inside a contained box; every other format uses safe Markdown.
  * When the API returns private details, they are appended without applying a
  * second UI authorization check because Challenge API is authoritative for
  * field visibility.
@@ -206,8 +208,8 @@ export const ChallengeDescription: FC<ChallengeDescriptionProps> = props => {
      */
     const renderContent = (content: string): ReactNode => (htmlFormat ? (
         <article
-            className={styles.markdown}
-            dangerouslySetInnerHTML={{ __html: String(DOMPurify.sanitize(content)) }}
+            className={`${styles.markdown} ${styles.htmlDescription}`}
+            dangerouslySetInnerHTML={{ __html: sanitizeChallengeHtml(content) }}
         />
     ) : <ChallengeMarkdown markdown={content} />)
 
