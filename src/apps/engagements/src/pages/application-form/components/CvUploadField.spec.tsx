@@ -119,4 +119,23 @@ describe('CvUploadField', () => {
         expect(screen.getByRole('button', { name: 'Upload CV' }))
             .toBeInTheDocument()
     })
+    it('shows that the CV is being scanned and reports a failed scan', async () => {
+        let finish: (error: Error) => void = () => undefined
+        mockedUpload.mockImplementation((_file, options) => {
+            options?.onScanning?.()
+            return new Promise((_resolve, reject) => { finish = reject })
+        })
+        const onChange = jest.fn()
+        const { container }: { container: HTMLElement } = render(
+            <CvUploadField engagementId='engagement-1' onChange={onChange} />,
+        )
+        selectFile(container, new File(['cv'], 'cv.pdf', { type: 'application/pdf' }))
+
+        expect(await screen.findByText('Scanning CV for malware...'))
+            .toBeInTheDocument()
+        finish(new Error('This CV failed our malware scan and was not uploaded.'))
+        expect(await screen.findByText('This CV failed our malware scan and was not uploaded.'))
+            .toBeInTheDocument()
+        expect(onChange).not.toHaveBeenCalled()
+    })
 })

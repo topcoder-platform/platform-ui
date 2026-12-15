@@ -58,6 +58,7 @@ const CvUploadField: FC<CvUploadFieldProps> = (props: CvUploadFieldProps) => {
 
     const [uploading, setUploading] = useState<boolean>(false)
     const [progress, setProgress] = useState<number>(0)
+    const [scanning, setScanning] = useState<boolean>(false)
     const [fileName, setFileName] = useState<string | undefined>(undefined)
     const [uploadError, setUploadError] = useState<string | undefined>(undefined)
 
@@ -88,6 +89,7 @@ const CvUploadField: FC<CvUploadFieldProps> = (props: CvUploadFieldProps) => {
 
         setUploadError(undefined)
         setProgress(0)
+        setScanning(false)
         setUploading(true)
         onUploadingChange?.(true)
 
@@ -96,6 +98,7 @@ const CvUploadField: FC<CvUploadFieldProps> = (props: CvUploadFieldProps) => {
                 category: CV_UPLOAD_CATEGORY,
                 engagementId,
                 onProgress: setProgress,
+                onScanning: () => setScanning(true),
             })
             setFileName(result.filename || file.name)
             onChange(result.url)
@@ -107,6 +110,7 @@ const CvUploadField: FC<CvUploadFieldProps> = (props: CvUploadFieldProps) => {
             )
         } finally {
             setUploading(false)
+            setScanning(false)
             onUploadingChange?.(false)
         }
     }, [engagementId, onChange, onUploadingChange])
@@ -148,7 +152,9 @@ const CvUploadField: FC<CvUploadFieldProps> = (props: CvUploadFieldProps) => {
             )}
             {uploading && (
                 <div className={styles.fieldHint} role='status'>
-                    {`Uploading CV... ${Math.round(progress)}%`}
+                    {scanning
+                        ? 'Scanning CV for malware...'
+                        : `Uploading CV... ${Math.round(progress)}%`}
                 </div>
             )}
             {!value && !uploading && (
