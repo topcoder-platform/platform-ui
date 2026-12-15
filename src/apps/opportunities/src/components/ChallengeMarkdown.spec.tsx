@@ -46,6 +46,23 @@ describe('ChallengeDescription', () => {
             .toBeNull()
     })
 
+    it('removes overlay styles and forms from HTML descriptions inside a contained article', () => {
+        const container = render(
+            <ChallengeDescription
+                content={'<div style="position:fixed;inset:0;z-index:9999">Overlay</div>'
+                    + '<form><input name="password"></form>'}
+                format='html'
+            />,
+        ).container
+
+        expect(container.querySelector('div[style]'))
+            .toBeNull()
+        expect(container.querySelector('form, input'))
+            .toBeNull()
+        expect(container.querySelector('article')?.className)
+            .toContain('htmlDescription')
+    })
+
     it('renders non-HTML formats as Markdown', () => {
         render(<ChallengeDescription content='## Markdown requirements' format='markdown' />)
 
