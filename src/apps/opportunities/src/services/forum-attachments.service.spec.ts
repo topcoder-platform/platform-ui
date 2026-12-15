@@ -1,6 +1,11 @@
 import { pickFiles, requestUploadScan, uploadFile } from '~/libs/shared/lib/services/s3-upload'
 
-import { pickForumAttachments, uploadForumAttachment } from './forum-attachments.service'
+import {
+    getForumAttachmentStatus,
+    isScannedAttachmentUrl,
+    pickForumAttachments,
+    uploadForumAttachment,
+} from './forum-attachments.service'
 
 jest.mock('~/libs/shared/lib/services/s3-upload', () => ({
     pickFiles: jest.fn(), requestUploadScan: jest.fn(), uploadFile: jest.fn(),
@@ -58,5 +63,30 @@ describe('forum attachments', () => {
         expect((pickFiles as jest.Mock).mock.calls[0][0].allowedFileTypes)
             .not.toContain('.svg')
         await expect(pickForumAttachments()).resolves.toBe('')
+    })
+
+})
+
+describe('forum attachment scan status', () => {
+    const api = 'https://api.topcoder-dev.com/v6/uploads/files'
+    it('recognizes only durable Files API download links', () => {
+        expect(isScannedAttachmentUrl(`${api}/abcdefghijklmnopqrstuvwxyz012345`, api))
+            .toBe(true)
+        expect(isScannedAttachmentUrl(`${api}/abc/status`, api))
+            .toBe(false)
+        expect(isScannedAttachmentUrl('https://cdn.example/file.png', api))
+            .toBe(false)
+        expect(isScannedAttachmentUrl(undefined, api))
+            .toBe(false)
+    })
+    it('reads status anonymously without caching', async () => {
+        const fetchMock = jest.fn()
+            .mockResolvedValue({ json: async () => ({ status: 'pending' }), ok: true })
+        global.fetch = fetchMock as unknown as typeof fetch
+        await expect(getForumAttachmentStatus(`${api}/handle`)).resolves.toBe('pending')
+        expect(fetchMock)
+            .toHaveBeenCalledWith(`${api}/handle/status`, { cache: 'no-store', credentials: 'omit' })
+        fetchMock.mockResolvedValue({ ok: false, status: 429 })
+        await expect(getForumAttachmentStatus(`${api}/handle`)).rejects.toThrow('429')
     })
 })
