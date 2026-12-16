@@ -5,6 +5,9 @@ import useSWR from 'swr'
 
 import { ForumMention } from './ForumMarkdown'
 
+jest.mock('~/config', () => ({
+    EnvironmentConfig: { UPLOADS_API_URL: 'https://api.topcoder-dev.com/v6/uploads/files' },
+}), { virtual: true })
 jest.mock('swr', () => ({ __esModule: true, default: jest.fn() }))
 jest.mock('~/libs/core', () => ({
     getRatingColor: jest.requireActual('../../../../libs/core/lib/profile/profile-functions/rating.functions')
@@ -14,6 +17,7 @@ jest.mock('../services', () => ({ getMemberProfileByHandle: jest.fn() }))
 jest.mock('../utils', () => ({
     memberProfileUrl: (handle: string): string => `https://profiles.topcoder.com/${encodeURIComponent(handle)}`,
 }))
+jest.mock('../services/forum-attachments.service', () => ({ isScannedAttachmentUrl: () => false }))
 jest.mock('./ChallengeMarkdown', () => ({ ChallengeMarkdown: () => <div /> }))
 
 describe('forum mention profile links', () => {

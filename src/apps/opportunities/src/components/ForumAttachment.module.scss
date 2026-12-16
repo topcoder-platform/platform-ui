@@ -1,0 +1,46 @@
+.scanning,
+.blocked {
+    align-items: center;
+    border-radius: 4px;
+    display: inline-flex;
+    font-size: 14px;
+    gap: 8px;
+    line-height: 20px;
+    padding: 4px 10px;
+    vertical-align: middle;
+}
+
+.scanning {
+    background: #e6f4f3;
+    border: 1px solid #b3dbd9;
+    color: #00615e;
+}
+
+.blocked {
+    background: #fff;
+    border: 1px solid #c1294f;
+    color: #c1294f;
+}
+
+.spinner {
+    animation: spin 0.8s linear infinite;
+    border: 2px solid #b3dbd9;
+    border-radius: 50%;
+    border-top-color: #007d79;
+    display: inline-block;
+    flex: none;
+    height: 14px;
+    width: 14px;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner {
+        animation-duration: 2.4s;
+    }
+}

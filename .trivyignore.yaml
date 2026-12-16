@@ -1,26 +1,29 @@
-# React Router GHSA-qwww-vcr4-c8h2 affects only applications using its unstable
-# React Server Components APIs. This project is a browser-only CRA application
-# and has no RSC dependencies, configuration, or API usage. React Router 8 also
-# requires React 19 and a newer Node runtime, so keep this exception pinned to
-# the reviewed package version and lockfile entry.
+# TinyMCE CVE-2026-116675 is limited to the media plugin. Platform UI bundles
+# TinyMCE itself and loads only the table and link plugins (see the
+# BundledEditor components); the media plugin is never imported or enabled.
+# The 7.9.4 fix is not published to npm (7.9.3 is the latest 7.x there), and
+# TinyMCE 8 is a major upgrade with new license-key handling, so keep this
+# exception pinned to the reviewed package version.
+#
+# glob CVE-2026-144291 needs an absolute `ignore` pattern combined with a
+# brace-containing cwd/root path. glob 7.2.3 is only pulled in by build and test
+# tooling (Jest, nyc, workbox-build, fork-ts-checker, babel-plugin-module-resolver,
+# rimraf 3); it is not shipped to the browser and never receives untrusted
+# patterns. The only fix is glob 14, whose API is incompatible with those
+# consumers.
 vulnerabilities:
-  - id: GHSA-qwww-vcr4-c8h2
+  - id: CVE-2026-116675
     paths:
       - "yarn.lock"
     purls:
-      - "pkg:npm/react-router@7.18.2"
-    statement: "Not applicable: this browser SPA does not use React Router's unstable RSC APIs."
-
-# Stripe publishable keys are client-side identifiers, not secret API keys. Keep
-# this exception limited to the three environment files that intentionally
-# configure the browser application.
-secrets:
-  - id: stripe-publishable-token
+      - "pkg:npm/tinymce@7.9.3"
+    statement: "Not applicable: the TinyMCE media plugin is not bundled or enabled; only table and link are loaded."
+  - id: CVE-2026-144291
     paths:
-      - ".environments/.env.dev"
-      - ".environments/.env.qa"
-      - ".environments/.env.prod"
-    statement: "These are intentional Stripe publishable keys used by the client application."
+      - "yarn.lock"
+    purls:
+      - "pkg:npm/glob@7.2.3"
+    statement: "Not applicable: glob 7 is used only by build/test tooling with repository-controlled patterns; no fixed 7.x release exists."
 
 # ISC is the declared license for this project. Trivy reports the project-level
 # license against the dependency lockfile, so scope the exception to that path.

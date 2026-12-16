@@ -45,12 +45,53 @@ Parameters:
     Default: clickstream-topcoder-web-dev
 
 Resources:
+  # Customer-managed key for the stack's CloudWatch log groups. Retained with the
+  # retained log groups so their archived events stay readable after stack deletion.
+  LogGroupKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Encrypts the analytics API CloudWatch log groups.
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowAccountAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: kms:*
+            Resource: '*'
+          - Sid: AllowCloudWatchLogsForThisAccount
+            Effect: Allow
+            Principal:
+              Service: !Sub 'logs.${AWS::Region}.amazonaws.com'
+            Action:
+              - kms:Decrypt
+              - kms:DescribeKey
+              - kms:Encrypt
+              - kms:GenerateDataKey*
+              - kms:ReEncrypt*
+            Resource: '*'
+            Condition:
+              ArnLike:
+                kms:EncryptionContext:aws:logs:arn: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:*'
+      Tags:
+        - Key: Application
+          Value: topcoder-web-analytics
+        - Key: CostCenter
+          Value: product-analytics
+        - Key: Environment
+          Value: dev
+
   AnalyticsFunctionLogGroup:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
       LogGroupName: /aws/lambda/topcoder-analytics-api-dev
+      KmsKeyId: !GetAtt LogGroupKey.Arn
       RetentionInDays: 30
       Tags:
         - Key: Application
@@ -82,6 +123,12 @@ Resources:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
                 Resource: !Sub '${AnalyticsFunctionLogGroup.Arn}:*'
+              - Sid: WriteXRayTraces
+                Effect: Allow
+                Action:
+                  - xray:PutTelemetryRecords
+                  - xray:PutTraceSegments
+                Resource: '*'
               - Sid: ExecuteAgainstAnalyticsWorkgroup
                 Effect: Allow
                 Action: redshift-data:ExecuteStatement
@@ -142,6 +189,8 @@ Resources:
       # HTTP query waits remain capped at 24 seconds; scheduled refresh can wait
       # for a cold warehouse without starting another REFRESH on every retry.
       Timeout: 180
+      TracingConfig:
+        Mode: Active
       Tags:
         - Key: Application
           Value: topcoder-web-analytics
@@ -239,6 +288,7 @@ Resources:
     UpdateReplacePolicy: Retain
     Properties:
       LogGroupName: /aws/apigateway/topcoder-analytics-api-dev
+      KmsKeyId: !GetAtt LogGroupKey.Arn
       RetentionInDays: 30
       Tags:
         - Key: Application
@@ -435,6 +485,7 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-preflight'
+      KmsKeyId: !GetAtt LogGroupKey.Arn
       RetentionInDays: 30
 
   PreflightRole:
@@ -457,6 +508,11 @@ Resources:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
                 Resource: !GetAtt PreflightLogGroup.Arn
+              - Effect: Allow
+                Action:
+                  - xray:PutTelemetryRecords
+                  - xray:PutTraceSegments
+                Resource: '*'
 
   PreflightFunction:
     Type: AWS::Lambda::Function
@@ -468,6 +524,8 @@ Resources:
       Architectures:
         - arm64
       Handler: index.handler
+      TracingConfig:
+        Mode: Active
       Code:
         ZipFile: |
           def handler(event, context):

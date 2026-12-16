@@ -56,6 +56,9 @@ let memberProfiles: MemberProfileSummary[] | undefined
 let topicCollection: ForumTopicCollection | undefined
 let topicDetail: ForumTopicDetail | undefined
 
+jest.mock('~/config', () => ({
+    EnvironmentConfig: { UPLOADS_API_URL: 'https://api.topcoder-dev.com/v6/uploads/files' },
+}), { virtual: true })
 jest.mock('~/libs/core', () => ({
     getRatingColor: jest.requireActual('../../../../libs/core/lib/profile/profile-functions/rating.functions')
         .getRatingColor,
