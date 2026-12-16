@@ -48,15 +48,7 @@ export interface GlobalConfig {
         ACCOUNTS_APP_CONNECTOR: string
     }
     ENV: 'dev' | 'prod' | 'qa' | 'local'
-    LOGGING: {
-        PUBLIC_TOKEN: string | undefined
-        SERVICE: string
-    }
     REAUTH_OFFSET: number
-    STRIPE: {
-        API_KEY: string
-        API_VERSION: string | undefined
-    }
     URLS: {
         ACADEMY_CERTIFICATION: string
         ACADEMY_COURSE: string
@@ -79,7 +71,6 @@ export interface GlobalConfig {
     DEFAULT_STANDARD_TERMS_UUID?: string
     NDA_DOCUSIGN_TEMPLATE_ID?: string
     MEMBER_VERIFY_LOOKER: number
-    ENABLE_TCA_CERT_MONETIZATION: boolean
     VANILLA_FORUM: {
         V2_URL: string
     },

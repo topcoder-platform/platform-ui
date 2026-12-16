@@ -12,7 +12,6 @@ import {
 } from 'react'
 import { NavigateFunction, Params, useNavigate, useParams } from 'react-router-dom'
 
-import { EnvironmentConfig } from '~/config'
 import {
     profileContext,
     ProfileContextData,
@@ -22,10 +21,8 @@ import { BreadcrumbItemModel } from '~/libs/ui'
 
 import {
     enrollTCACertificationAsync,
-    StripeProduct,
     TCACertificationProgressProviderData,
     TCACertificationProviderData,
-    useGetStripeProduct,
     useGetTCACertification,
     useGetTCACertificationProgress,
 } from '../../lib'
@@ -55,10 +52,6 @@ const EnrollmentPage: FC<{}> = () => {
         ready: certificationReady,
     }: TCACertificationProviderData = useGetTCACertification(dashedName as string)
     const certificationDashedName: string = certification?.dashedName ?? ''
-
-    // fetch Stripe product data
-    const { product }: { product: StripeProduct | undefined }
-        = useGetStripeProduct(certification?.stripeProductId as string)
 
     // Fetch Enrollment status & progress
     const {
@@ -98,8 +91,6 @@ const EnrollmentPage: FC<{}> = () => {
                 })
         }, [certification?.id, profile, setCertificateProgress])
 
-    const tcaMonetizationEnabled: boolean = EnvironmentConfig.ENABLE_TCA_CERT_MONETIZATION || false
-
     function navToCertificationDetails(): void {
         navigate(getTCACertificationPath(certificationDashedName))
     }
@@ -115,9 +106,7 @@ const EnrollmentPage: FC<{}> = () => {
                 <PerksSection
                     theme='clear'
                     items={perks}
-                    title={tcaMonetizationEnabled
-                        ? ''
-                        : 'Enroll now for Free!'}
+                    title='Enroll now for Free!'
                 />
 
                 <EnrolledModal
@@ -130,7 +119,7 @@ const EnrollmentPage: FC<{}> = () => {
 
     function renderSidebar(): ReactNode {
         return (
-            <EnrollmentSidebar onEnroll={startEnrollFlow} product={product} />
+            <EnrollmentSidebar onEnroll={startEnrollFlow} />
         )
     }
 
@@ -146,7 +135,6 @@ const EnrollmentPage: FC<{}> = () => {
             mainContent={renderMainContent()}
             extraBreadCrumbs={enrollmentBreadcrumb}
             certification={certification}
-            hideWaveHeroText={tcaMonetizationEnabled}
         />
     )
 }

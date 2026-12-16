@@ -1,7 +1,6 @@
 export * from './all-certifications-provider'
 export * from './courses-provider'
 export * from './lesson-provider'
-export * from './payments'
 export * from './resource-provider-provider'
 export * from './standard-skills'
 export * from './tca-certifications-provider'

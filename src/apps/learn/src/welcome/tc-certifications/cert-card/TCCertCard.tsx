@@ -1,7 +1,6 @@
 import { FC, memo, ReactNode } from 'react'
 import classNames from 'classnames'
 
-import { EnvironmentConfig } from '~/config'
 import {
     ButtonTypes,
     IconSolid,
@@ -123,8 +122,7 @@ const TCCertCard: FC<TCCertCardProps> = (props: TCCertCardProps) => {
 
                         <div className={styles.cardLabels}>
                             <div className={styles.newLabel}>NEW</div>
-                            {!EnvironmentConfig.ENABLE_TCA_CERT_MONETIZATION
-                                && <div className={styles.freeLabel}>FREE</div>}
+                            <div className={styles.freeLabel}>FREE</div>
                         </div>
                     </div>
                     {renderStats()}

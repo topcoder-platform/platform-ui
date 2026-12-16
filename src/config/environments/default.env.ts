@@ -185,11 +185,6 @@ export const ANALYTICS = {
     ENDPOINT: getReactEnv<string>('AWS_ANALYTICS_ENDPOINT', ''),
 }
 
-export const LOGGING = {
-    PUBLIC_TOKEN: undefined,
-    SERVICE: 'platform-ui',
-}
-
 export const REAUTH_OFFSET = 55
 
 export const VANILLA_FORUM = {
@@ -203,11 +198,6 @@ export const ADMIN_SSO_LOGIN_PROVIDERS: SSOLoginProviderConfig[]
     = parseSSOLoginProviders(ADMIN_SSO_LOGIN_PROVIDERS_ENV)
 
 export const LOCAL_SERVICE_OVERRIDES: LocalServiceOverride[] = []
-
-export const STRIPE = {
-    API_KEY: '',
-    API_VERSION: undefined,
-}
 
 export const URLS = {
     ACADEMY_CERTIFICATION: `https://academy.${TC_DOMAIN}/tca-certifications`,
@@ -242,8 +232,6 @@ export const MEMBER_VERIFY_LOOKER = getReactEnv<number>(
     'MEMBER_VERIFY_LOOKER',
     3322,
 )
-
-export const ENABLE_TCA_CERT_MONETIZATION = false
 
 export const TERMS_URL
     = 'https://www.topcoder-dev.com/opportunities/terms/detail/317cd8f9-d66c-4f2a-8774-63c612d99cd4'

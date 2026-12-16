@@ -93,12 +93,3 @@
         }
     }
 }
-
-.aloneTeaseBanner {
-    margin-bottom: $sp-12 !important;
-    border-radius: 8px;
-
-    @include ltemd {
-        margin-bottom: $sp-6 !important;
-    }
-}
