@@ -186,10 +186,7 @@ export const ANALYTICS = {
 }
 
 export const LOGGING = {
-    PUBLIC_TOKEN: getReactEnv<string | undefined>(
-        'DATADOG_PUBLIC_TOKEN',
-        undefined,
-    ),
+    PUBLIC_TOKEN: undefined,
     SERVICE: 'platform-ui',
 }
 
@@ -208,11 +205,8 @@ export const ADMIN_SSO_LOGIN_PROVIDERS: SSOLoginProviderConfig[]
 export const LOCAL_SERVICE_OVERRIDES: LocalServiceOverride[] = []
 
 export const STRIPE = {
-    API_KEY: getReactEnv<string>('STRIPE_API_KEY', ''),
-    API_VERSION: getReactEnv<string | undefined>(
-        'STRIPE_API_VERSION',
-        undefined,
-    ),
+    API_KEY: '',
+    API_VERSION: undefined,
 }
 
 export const URLS = {

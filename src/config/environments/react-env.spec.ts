@@ -5,7 +5,7 @@ const originalEnv = process.env
 describe('getReactEnv', () => {
     beforeEach(() => {
         process.env = { ...originalEnv }
-        delete process.env.REACT_APP_FILESTACK_REGION
+        delete process.env.REACT_APP_EXAMPLE_REGION
         delete process.env.REACT_APP_FEATURE_FLAG
         delete process.env.REACT_APP_RETRY_COUNT
     })
@@ -15,9 +15,9 @@ describe('getReactEnv', () => {
     })
 
     it('uses the provided default when an env value is blank', () => {
-        process.env.REACT_APP_FILESTACK_REGION = ''
+        process.env.REACT_APP_EXAMPLE_REGION = ''
 
-        expect(getReactEnv<string>('FILESTACK_REGION', 'us-east-1'))
+        expect(getReactEnv<string>('EXAMPLE_REGION', 'us-east-1'))
             .toBe('us-east-1')
     })
 
