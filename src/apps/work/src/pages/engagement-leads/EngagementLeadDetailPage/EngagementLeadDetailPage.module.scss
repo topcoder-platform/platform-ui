@@ -10,6 +10,23 @@
     align-items: center;
 }
 
+.statusSelectField {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.statusSelect {
+    min-width: 180px;
+    padding: 6px 10px;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+    background: #fff;
+    font-size: 0.875rem;
+}
+
 .iconActions {
     display: inline-flex;
     gap: 4px;

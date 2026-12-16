@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import {
     EngagementLead,
     EngagementLeadStatus,
+    EngagementLeadStatusUpdate,
     EngagementLeadType,
 } from '../../../lib/models/EngagementLead.model'
 import {
@@ -208,75 +209,54 @@ describe('EngagementLeadDetailPage', () => {
         })
     })
 
-    const PARTIAL = 'Mark Partially Fulfilled'
-    const ON_HOLD = 'Mark On Hold'
-    const STATUS_BUTTONS = ['Mark Under Review', 'Mark Fulfilled', 'Mark Lost', PARTIAL, ON_HOLD]
+    function getStatusSelect(): HTMLSelectElement {
+        return screen.getByLabelText('Status') as HTMLSelectElement
+    }
+
+    it('lists only the statuses a Talent Manager picks, without the stage of On Hold and Lost', async () => {
+        await renderLead(baseLead)
+
+        expect(Array.from(getStatusSelect().options)
+            .map(option => option.textContent))
+            .toEqual(['New', 'Sourcing', 'Screening', 'Fulfilled', 'Partially Fulfilled', 'On Hold', 'Lost'])
+        expect(screen.queryByRole('button', { name: /^Mark / }))
+            .toBeNull()
+    })
 
     it.each([
-        [EngagementLeadStatus.SUBMITTED, 'New', ['Mark Under Review', 'Mark Fulfilled', 'Mark Lost', PARTIAL, ON_HOLD]],
-        [EngagementLeadStatus.REJECTED, 'Lost', ['Mark Under Review', 'Mark Fulfilled', PARTIAL, ON_HOLD]],
-        [EngagementLeadStatus.UNDER_REVIEW, 'Under Review', ['Mark Fulfilled', 'Mark Lost', PARTIAL, ON_HOLD]],
-        [EngagementLeadStatus.FULFILLED, 'Fulfilled', ['Mark Under Review', PARTIAL, ON_HOLD]],
-        [
-            EngagementLeadStatus.PARTIALLY_FULFILLED,
-            'Partially Fulfilled',
-            ['Mark Under Review', 'Mark Fulfilled', 'Mark Lost', ON_HOLD],
-        ],
-        [EngagementLeadStatus.ON_HOLD, 'On Hold', ['Mark Under Review', 'Mark Fulfilled', 'Mark Lost', PARTIAL]],
-    ])('shows a %s lead as %s with its status actions', async (status, label, buttons) => {
+        [EngagementLeadStatus.SUBMITTED, 'New', EngagementLeadStatusUpdate.NEW],
+        [EngagementLeadStatus.SOURCING, 'Sourcing', EngagementLeadStatusUpdate.SOURCING],
+        [EngagementLeadStatus.SCREENING, 'Screening', EngagementLeadStatusUpdate.SCREENING],
+        [EngagementLeadStatus.FULFILLED, 'Fulfilled', EngagementLeadStatusUpdate.FULFILLED],
+        [EngagementLeadStatus.ON_HOLD_SOURCING, 'On Hold Sourcing', EngagementLeadStatusUpdate.ON_HOLD],
+        [EngagementLeadStatus.ON_HOLD_SCREENING, 'On Hold Screening', EngagementLeadStatusUpdate.ON_HOLD],
+        [EngagementLeadStatus.LOST_SOURCING, 'Lost Sourcing', EngagementLeadStatusUpdate.LOST],
+        [EngagementLeadStatus.LOST_SCREENING, 'Lost Screening', EngagementLeadStatusUpdate.LOST],
+    ])('shows a %s lead as %s, with %s picked in the dropdown', async (status, label, value) => {
         await renderLead({ ...baseLead, status })
 
-        expect(screen.getByText(label))
+        expect(screen.getByText(label, { selector: 'span' }))
             .toBeInTheDocument()
-        STATUS_BUTTONS.forEach(button => {
-            if (buttons.includes(button)) {
-                expect(screen.getByText(button))
-                    .toBeInTheDocument()
-            } else {
-                expect(screen.queryByText(button))
-                    .not
-                    .toBeInTheDocument()
-            }
-        })
-        expect(screen.queryByText('Mark Qualified'))
-            .not
-            .toBeInTheDocument()
-    })
-
-    it('marks a lead fulfilled', async () => {
-        mockUpdateStatus.mockResolvedValue({ ...baseLead, status: EngagementLeadStatus.FULFILLED })
-        await renderLead({ ...baseLead, status: EngagementLeadStatus.UNDER_REVIEW })
-
-        fireEvent.click(screen.getByText('Mark Fulfilled'))
-
-        await waitFor(() => {
-            expect(mockUpdateStatus)
-                .toHaveBeenCalledWith('lead-1', EngagementLeadStatus.FULFILLED, undefined)
-        })
-        expect(await screen.findByText('Fulfilled'))
-            .toBeInTheDocument()
-        expect(screen.queryByText('Mark Fulfilled'))
-            .not
-            .toBeInTheDocument()
+        expect(getStatusSelect().value)
+            .toBe(value)
     })
 
     it.each([
-        ['Mark Partially Fulfilled', EngagementLeadStatus.PARTIALLY_FULFILLED, 'Partially Fulfilled'],
-        ['Mark On Hold', EngagementLeadStatus.ON_HOLD, 'On Hold'],
-    ])('%s moves the lead to %s', async (button, status, label) => {
-        mockUpdateStatus.mockResolvedValue({ ...baseLead, status })
-        await renderLead({ ...baseLead, status: EngagementLeadStatus.SUBMITTED })
+        [EngagementLeadStatusUpdate.SCREENING, EngagementLeadStatus.SCREENING, 'Screening'],
+        [EngagementLeadStatusUpdate.FULFILLED, EngagementLeadStatus.FULFILLED, 'Fulfilled'],
+        [EngagementLeadStatusUpdate.NEW, EngagementLeadStatus.SUBMITTED, 'New'],
+        [EngagementLeadStatusUpdate.ON_HOLD, EngagementLeadStatus.ON_HOLD_SOURCING, 'On Hold Sourcing'],
+    ])('saves %s as soon as it is picked', async (value, saved, label) => {
+        mockUpdateStatus.mockResolvedValue({ ...baseLead, status: saved })
+        await renderLead({ ...baseLead, status: EngagementLeadStatus.SOURCING })
 
-        fireEvent.click(screen.getByText(button))
+        fireEvent.change(getStatusSelect(), { target: { value } })
 
         await waitFor(() => {
             expect(mockUpdateStatus)
-                .toHaveBeenCalledWith('lead-1', status, undefined)
+                .toHaveBeenCalledWith('lead-1', value, undefined)
         })
-        expect(await screen.findByText(label))
-            .toBeInTheDocument()
-        expect(screen.queryByText(button))
-            .not
+        expect(await screen.findByText(label, { selector: 'span' }))
             .toBeInTheDocument()
     })
 
@@ -284,7 +264,7 @@ describe('EngagementLeadDetailPage', () => {
         await renderLead({
             ...baseLead,
             convertedEngagementId: 'eng-1',
-            status: EngagementLeadStatus.UNDER_REVIEW,
+            status: EngagementLeadStatus.SOURCING,
         })
 
         expect(screen.queryByText('Create Engagement from Lead'))
@@ -301,7 +281,7 @@ describe('EngagementLeadDetailPage', () => {
         await renderLead({
             ...baseLead,
             convertedEngagementId: 'eng-1',
-            status: EngagementLeadStatus.UNDER_REVIEW,
+            status: EngagementLeadStatus.SOURCING,
         })
 
         fireEvent.click(screen.getByText('View Engagement'))
@@ -332,15 +312,15 @@ describe('EngagementLeadDetailPage', () => {
             .toBeNull()
     })
 
-    it('asks for a reason before rejecting a lead', async () => {
+    it('asks for a reason before marking a lead lost', async () => {
         mockUpdateStatus.mockResolvedValue({
             ...baseLead,
             rejectionReason: 'Budget was cut.',
-            status: EngagementLeadStatus.REJECTED,
+            status: EngagementLeadStatus.LOST_SCREENING,
         })
-        await renderLead(baseLead)
+        await renderLead({ ...baseLead, status: EngagementLeadStatus.SCREENING })
 
-        await userEvent.click(screen.getByRole('button', { name: 'Mark Lost' }))
+        fireEvent.change(getStatusSelect(), { target: { value: EngagementLeadStatusUpdate.LOST } })
 
         const dialog = screen.getByRole('dialog')
         const confirm = within(dialog)
@@ -350,14 +330,19 @@ describe('EngagementLeadDetailPage', () => {
         expect(mockUpdateStatus)
             .not
             .toHaveBeenCalled()
+        // The dropdown stays on the lead's status until the lead is actually lost.
+        expect(getStatusSelect().value)
+            .toBe(EngagementLeadStatusUpdate.SCREENING)
 
         await userEvent.type(within(dialog)
             .getByLabelText('Rejection reason'), 'Budget was cut.')
         await userEvent.click(confirm)
 
         await waitFor(() => expect(mockUpdateStatus)
-            .toHaveBeenCalledWith('lead-1', EngagementLeadStatus.REJECTED, 'Budget was cut.'))
-        expect(await screen.findByText('Rejection Reason'))
+            .toHaveBeenCalledWith('lead-1', EngagementLeadStatusUpdate.LOST, 'Budget was cut.'))
+        expect(await screen.findByText('Lost Screening'))
+            .toBeInTheDocument()
+        expect(screen.getByText('Rejection Reason'))
             .toBeInTheDocument()
         expect(screen.getByText('Budget was cut.'))
             .toBeInTheDocument()

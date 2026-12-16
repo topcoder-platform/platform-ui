@@ -1,16 +1,20 @@
 import {
     EngagementLead,
     EngagementLeadStatus,
+    EngagementLeadStatusUpdate,
     EngagementLeadType,
 } from '../models/EngagementLead.model'
 
 export type LeadDisplayStatus =
     | 'New'
-    | 'Under Review'
+    | 'Sourcing'
+    | 'Screening'
     | 'Fulfilled'
     | 'Partially Fulfilled'
-    | 'On Hold'
-    | 'Lost'
+    | 'On Hold Sourcing'
+    | 'On Hold Screening'
+    | 'Lost Sourcing'
+    | 'Lost Screening'
 
 export function formatLeadLabel(value: string): string {
     return value
@@ -18,110 +22,86 @@ export function formatLeadLabel(value: string): string {
         .replace(/_/g, ' ')
 }
 
-// Leads qualified or converted before those statuses were retired count as under review.
-const UNDER_REVIEW_STATUSES: string[] = [
-    EngagementLeadStatus.UNDER_REVIEW,
-    EngagementLeadStatus.QUALIFIED,
-    EngagementLeadStatus.CONVERTED,
-]
-
-export function getLeadDisplayStatus(status: string): LeadDisplayStatus {
-    if (status === EngagementLeadStatus.FULFILLED) {
-        return 'Fulfilled'
-    }
-
-    if (status === EngagementLeadStatus.PARTIALLY_FULFILLED) {
-        return 'Partially Fulfilled'
-    }
-
-    if (status === EngagementLeadStatus.ON_HOLD) {
-        return 'On Hold'
-    }
-
-    if (status === EngagementLeadStatus.REJECTED) {
-        return 'Lost'
-    }
-
-    if (UNDER_REVIEW_STATUSES.includes(status)) {
-        return 'Under Review'
-    }
-
-    return 'New'
+const LEAD_DISPLAY_STATUSES: Record<string, LeadDisplayStatus> = {
+    [EngagementLeadStatus.SOURCING]: 'Sourcing',
+    // Leads qualified or converted before those statuses were retired count as in Sourcing.
+    [EngagementLeadStatus.QUALIFIED]: 'Sourcing',
+    [EngagementLeadStatus.CONVERTED]: 'Sourcing',
+    [EngagementLeadStatus.SCREENING]: 'Screening',
+    [EngagementLeadStatus.FULFILLED]: 'Fulfilled',
+    [EngagementLeadStatus.PARTIALLY_FULFILLED]: 'Partially Fulfilled',
+    [EngagementLeadStatus.ON_HOLD_SOURCING]: 'On Hold Sourcing',
+    [EngagementLeadStatus.ON_HOLD_SCREENING]: 'On Hold Screening',
+    [EngagementLeadStatus.LOST_SOURCING]: 'Lost Sourcing',
+    [EngagementLeadStatus.LOST_SCREENING]: 'Lost Screening',
 }
 
-// Any lead can be marked partially fulfilled or on hold, whatever its current status.
-const PARTIAL_AND_ON_HOLD_STATUSES: EngagementLeadStatus[] = [
-    EngagementLeadStatus.PARTIALLY_FULFILLED,
-    EngagementLeadStatus.ON_HOLD,
-]
+export function getLeadDisplayStatus(status: string): LeadDisplayStatus {
+    return LEAD_DISPLAY_STATUSES[status] ?? 'New'
+}
 
-function getBaseLeadStatusTransitions(displayStatus: LeadDisplayStatus): EngagementLeadStatus[] {
-    if (displayStatus === 'New') {
-        return [
-            EngagementLeadStatus.UNDER_REVIEW,
-            EngagementLeadStatus.FULFILLED,
-            EngagementLeadStatus.REJECTED,
-        ]
-    }
-
-    if (displayStatus === 'Lost') {
-        return [EngagementLeadStatus.UNDER_REVIEW, EngagementLeadStatus.FULFILLED]
-    }
-
-    if (displayStatus === 'Under Review') {
-        return [EngagementLeadStatus.FULFILLED, EngagementLeadStatus.REJECTED]
-    }
-
-    if (displayStatus === 'Partially Fulfilled' || displayStatus === 'On Hold') {
-        return [
-            EngagementLeadStatus.UNDER_REVIEW,
-            EngagementLeadStatus.FULFILLED,
-            EngagementLeadStatus.REJECTED,
-        ]
-    }
-
-    return [EngagementLeadStatus.UNDER_REVIEW]
+export interface LeadStatusUpdateOption {
+    label: string
+    value: EngagementLeadStatusUpdate
 }
 
 /**
- * Statuses a Talent Manager can move a lead to from the lead view page.
- * @param status Current lead status.
- * @returns The next statuses, in the order their buttons are shown.
+ * The statuses of the Status dropdown on the lead page, in the order they are listed. The stage of
+ * On Hold and Lost is not picked here: the API takes it from the lead.
  */
-export function getLeadStatusTransitions(status: string): EngagementLeadStatus[] {
-    const displayStatus = getLeadDisplayStatus(status)
-    const partialAndOnHold = PARTIAL_AND_ON_HOLD_STATUSES.filter(next => next !== status)
+export const LEAD_STATUS_UPDATE_OPTIONS: LeadStatusUpdateOption[] = [
+    { label: 'New', value: EngagementLeadStatusUpdate.NEW },
+    { label: 'Sourcing', value: EngagementLeadStatusUpdate.SOURCING },
+    { label: 'Screening', value: EngagementLeadStatusUpdate.SCREENING },
+    { label: 'Fulfilled', value: EngagementLeadStatusUpdate.FULFILLED },
+    { label: 'Partially Fulfilled', value: EngagementLeadStatusUpdate.PARTIALLY_FULFILLED },
+    { label: 'On Hold', value: EngagementLeadStatusUpdate.ON_HOLD },
+    { label: 'Lost', value: EngagementLeadStatusUpdate.LOST },
+]
 
-    return [...getBaseLeadStatusTransitions(displayStatus), ...partialAndOnHold]
+const LEAD_STATUS_UPDATE_VALUES: Record<LeadDisplayStatus, EngagementLeadStatusUpdate> = {
+    Fulfilled: EngagementLeadStatusUpdate.FULFILLED,
+    'Lost Screening': EngagementLeadStatusUpdate.LOST,
+    'Lost Sourcing': EngagementLeadStatusUpdate.LOST,
+    New: EngagementLeadStatusUpdate.NEW,
+    'On Hold Screening': EngagementLeadStatusUpdate.ON_HOLD,
+    'On Hold Sourcing': EngagementLeadStatusUpdate.ON_HOLD,
+    'Partially Fulfilled': EngagementLeadStatusUpdate.PARTIALLY_FULFILLED,
+    Screening: EngagementLeadStatusUpdate.SCREENING,
+    Sourcing: EngagementLeadStatusUpdate.SOURCING,
+}
+
+/**
+ * The Status dropdown option a lead is in: both On Hold statuses are On Hold, and both Lost
+ * statuses are Lost.
+ * @param status Current lead status.
+ */
+export function getLeadStatusUpdateValue(status: string): EngagementLeadStatusUpdate {
+    return LEAD_STATUS_UPDATE_VALUES[getLeadDisplayStatus(status)]
 }
 
 export function getLeadDisplayStatusClassName(
     status: string,
     styles: Record<string, string>,
 ): string {
-    const displayStatus = getLeadDisplayStatus(status)
+    const updateValue = getLeadStatusUpdateValue(status)
 
-    if (displayStatus === 'Fulfilled') {
-        return styles.statusFulfilled
+    switch (updateValue) {
+        case EngagementLeadStatusUpdate.SOURCING:
+            return styles.statusSourcing
+        case EngagementLeadStatusUpdate.SCREENING:
+            return styles.statusScreening
+        case EngagementLeadStatusUpdate.FULFILLED:
+            return styles.statusFulfilled
+        case EngagementLeadStatusUpdate.PARTIALLY_FULFILLED:
+            return styles.statusPartiallyFulfilled
+        case EngagementLeadStatusUpdate.ON_HOLD:
+            return styles.statusOnHold
+        case EngagementLeadStatusUpdate.LOST:
+            return styles.statusLost
+        default:
+            return styles.statusNew
     }
-
-    if (displayStatus === 'Partially Fulfilled') {
-        return styles.statusPartiallyFulfilled
-    }
-
-    if (displayStatus === 'On Hold') {
-        return styles.statusOnHold
-    }
-
-    if (displayStatus === 'Lost') {
-        return styles.statusLost
-    }
-
-    if (displayStatus === 'Under Review') {
-        return styles.statusUnderReview
-    }
-
-    return styles.statusNew
 }
 
 export function formatLeadDate(value: string): string {
@@ -165,12 +145,13 @@ export function formatLeadAge(value: string): string {
     return `${days} days`
 }
 
-// Only new leads and leads under review can still become an engagement; each lead gets at most one.
+// Only new leads and leads in Sourcing or Screening can still become an engagement; each lead gets
+// at most one.
 export function canCreateEngagementFromLead(lead: Pick<EngagementLead, 'convertedEngagementId' | 'status'>): boolean {
     const displayStatus = getLeadDisplayStatus(String(lead.status))
 
     return !lead.convertedEngagementId
-        && (displayStatus === 'New' || displayStatus === 'Under Review')
+        && (displayStatus === 'New' || displayStatus === 'Sourcing' || displayStatus === 'Screening')
 }
 
 export function getLeadIntakeUrl(engagementsAppUrl: string): string {

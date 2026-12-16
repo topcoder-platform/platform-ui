@@ -49,11 +49,12 @@ interface EngagementLeadsFilterProps {
     onFiltersChange: (patch: Partial<EngagementLeadsListFilters>) => void
 }
 
-// The Leads page opens on the leads that still need work: new ones, the ones under review, and the
-// partially fulfilled ones that still have resources to place.
+// The Leads page opens on the leads that still need work: new ones, the ones in Sourcing or
+// Screening, and the partially fulfilled ones that still have resources to place.
 export const DEFAULT_STATUS_GROUPS: string[] = [
     EngagementLeadStatusGroup.NEW,
-    EngagementLeadStatusGroup.UNDER_REVIEW,
+    EngagementLeadStatusGroup.SOURCING,
+    EngagementLeadStatusGroup.SCREENING,
     EngagementLeadStatusGroup.PARTIALLY_FULFILLED,
 ]
 
@@ -65,11 +66,14 @@ export const DEFAULT_FILTERS: EngagementLeadsListFilters = {
 
 export const LEAD_STATUS_GROUP_OPTIONS: InputMultiselectOption[] = [
     { label: 'New', value: EngagementLeadStatusGroup.NEW },
-    { label: 'Under Review', value: EngagementLeadStatusGroup.UNDER_REVIEW },
+    { label: 'Sourcing', value: EngagementLeadStatusGroup.SOURCING },
+    { label: 'Screening', value: EngagementLeadStatusGroup.SCREENING },
     { label: 'Fulfilled', value: EngagementLeadStatusGroup.FULFILLED },
     { label: 'Partially Fulfilled', value: EngagementLeadStatusGroup.PARTIALLY_FULFILLED },
-    { label: 'On Hold', value: EngagementLeadStatusGroup.ON_HOLD },
-    { label: 'Lost', value: EngagementLeadStatusGroup.LOST },
+    { label: 'On Hold Sourcing', value: EngagementLeadStatusGroup.ON_HOLD_SOURCING },
+    { label: 'On Hold Screening', value: EngagementLeadStatusGroup.ON_HOLD_SCREENING },
+    { label: 'Lost Sourcing', value: EngagementLeadStatusGroup.LOST_SOURCING },
+    { label: 'Lost Screening', value: EngagementLeadStatusGroup.LOST_SCREENING },
 ]
 
 /**

@@ -6,11 +6,14 @@ import { salesFiscalYear } from './sales-fiscal-year'
 
 const statuses: LeadDisplayStatus[] = [
     'New',
-    'Under Review',
+    'Sourcing',
+    'Screening',
     'Fulfilled',
     'Partially Fulfilled',
-    'On Hold',
-    'Lost',
+    'On Hold Sourcing',
+    'On Hold Screening',
+    'Lost Sourcing',
+    'Lost Screening',
 ]
 
 /** Counts each lead in its UTC creation month, using the same current status labels as Work. */

@@ -12,11 +12,14 @@ jest.mock('~/libs/core', () => ({ xhrGetAsync: jest.fn() }), { virtual: true })
 
 const NO_LEADS = {
     Fulfilled: 0,
-    Lost: 0,
+    'Lost Screening': 0,
+    'Lost Sourcing': 0,
     New: 0,
-    'On Hold': 0,
+    'On Hold Screening': 0,
+    'On Hold Sourcing': 0,
     'Partially Fulfilled': 0,
-    'Under Review': 0,
+    Screening: 0,
+    Sourcing: 0,
 }
 
 describe('Sales dashboard fiscal year requests', () => {
@@ -40,9 +43,10 @@ describe('Sales dashboard fiscal year requests', () => {
         get.mockResolvedValueOnce({
             data: [
                 lead('1', 'SUBMITTED', '2026-10-20'),
-                lead('8', 'ON_HOLD', '2026-10-08'),
+                lead('8', 'ON_HOLD_SOURCING', '2026-10-08'),
                 lead('9', 'PARTIALLY_FULFILLED', '2026-10-03'),
-                lead('2', 'UNDER_REVIEW', '2026-10-02'),
+                lead('2', 'SOURCING', '2026-10-02'),
+                lead('10', 'SCREENING', '2026-10-02'),
                 overlap,
             ],
             meta: { totalPages: 3 },
@@ -50,7 +54,7 @@ describe('Sales dashboard fiscal year requests', () => {
             .mockResolvedValueOnce({
                 data: [
                     overlap,
-                    lead('4', 'REJECTED', '2026-10-01T00:01:00+01:00'),
+                    lead('4', 'LOST_SOURCING', '2026-10-01T00:01:00+01:00'),
                     lead('5', 'QUALIFIED', '2026-04-02'),
                     lead('6', 'CONVERTED', '2026-04-01T00:00:00Z'),
                     lead('7', 'SUBMITTED', '2026-03-31T23:59:59Z'),
@@ -68,22 +72,49 @@ describe('Sales dashboard fiscal year requests', () => {
         expect(chart.stacked)
             .toBe(true)
         expect(chart.series.map(series => series.label))
-            .toEqual(['New', 'Under Review', 'Fulfilled', 'Partially Fulfilled', 'On Hold', 'Lost'])
+            .toEqual([
+                'New',
+                'Sourcing',
+                'Screening',
+                'Fulfilled',
+                'Partially Fulfilled',
+                'On Hold Sourcing',
+                'On Hold Screening',
+                'Lost Sourcing',
+                'Lost Screening',
+            ])
         expect(chart.months)
             .toHaveLength(12)
         expect(chart.months[0])
             .toEqual({
                 month: '2026-04-01',
-                values: { ...NO_LEADS, 'Under Review': 2 },
+                values: { ...NO_LEADS, Sourcing: 2 },
             })
-        expect(chart.months[5].values.Lost)
+        expect(chart.months[5].values['Lost Sourcing'])
             .toBe(1)
         expect(chart.months[6].values)
-            .toEqual({ Fulfilled: 1, Lost: 0, New: 1, 'On Hold': 1, 'Partially Fulfilled': 1, 'Under Review': 1 })
+            .toEqual({
+                ...NO_LEADS,
+                Fulfilled: 1,
+                New: 1,
+                'On Hold Sourcing': 1,
+                'Partially Fulfilled': 1,
+                Screening: 1,
+                Sourcing: 1,
+            })
         expect(chart.months[11])
             .toEqual({ month: '2027-03-01', values: {} })
         expect(chart.annual)
-            .toEqual({ Fulfilled: 1, Lost: 1, New: 1, 'On Hold': 1, 'Partially Fulfilled': 1, 'Under Review': 3 })
+            .toEqual({
+                ...NO_LEADS,
+                Fulfilled: 1,
+                'Lost Sourcing': 1,
+                New: 1,
+                'On Hold Sourcing': 1,
+                'Partially Fulfilled': 1,
+                Screening: 1,
+                Sourcing: 3,
+            })
     })
 
     it('shows zero for every status in elapsed months when there are no leads', async () => {
