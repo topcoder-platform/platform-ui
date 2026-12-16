@@ -71,6 +71,19 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(site.d.DeployError):
             site.config_values(self.m, path)
 
+    def test_retired_configuration_fields_are_ignored(self):
+        variables = {k: 'fixture' for k in site.REQUIRED_VARIABLES}
+        variables['REACT_APP_HOST_ENV'] = 'dev'
+        data = dict(schemaVersion=1, environment='dev', variables={
+            **variables,
+            'REACT_APP_FILESTACK_API_KEY': 'fixture',
+            'REACT_APP_ENABLE_TCA_CERT_MONETIZATION': 'false',
+        })
+        path = self.root / 'config.json'
+        path.write_text(json.dumps(data))
+        self.m['buildConfig']['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertEqual(site.config_values(self.m, path), variables)
+
     def test_pinned_configuration_rejects_unreviewed_update(self):
         path = self.root / 'config.json'
         path.write_text('{}')

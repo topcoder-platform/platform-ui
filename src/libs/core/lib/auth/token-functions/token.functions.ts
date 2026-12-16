@@ -23,7 +23,7 @@ export async function getAsync(): Promise<TokenModel> {
 
         // if we didn't find the handle, we have a bad token
         if (!handle) {
-            logError(`token did not have a handle: ${token}`)
+            logError('token did not have a handle')
             return Promise.resolve({})
         }
 

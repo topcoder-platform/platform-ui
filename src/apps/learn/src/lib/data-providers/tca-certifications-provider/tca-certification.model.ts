@@ -27,7 +27,6 @@ export interface TCACertification {
     sequentialCourses: boolean
     skills: Array<TCASkillType>
     status: TCACertificationStatus
-    stripeProductId?: string
     title: string
     updatedAt: Date
 }

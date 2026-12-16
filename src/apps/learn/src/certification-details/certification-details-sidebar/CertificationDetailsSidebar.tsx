@@ -2,7 +2,6 @@ import { Dispatch, FC, ReactNode, SetStateAction, useMemo, useState } from 'reac
 import { KeyedMutator } from 'swr'
 import classNames from 'classnames'
 
-import { EnvironmentConfig } from '~/config'
 import { IconOutline, IconSolid, Tooltip } from '~/libs/ui'
 import { UserProfile, UserRole } from '~/libs/core'
 
@@ -14,11 +13,9 @@ import {
     ProvidersLogoList,
     SkillTags,
     StickySidebar,
-    StripeProduct,
     TCACertificatePreview,
     TCACertification,
     TCACertificationProgress,
-    useGetStripeProduct,
 } from '../../lib'
 import { EnrollCtaBtn } from '../enroll-cta-btn'
 
@@ -47,21 +44,6 @@ function renderTooltipContents(icon: ReactNode, text: Array<string>): ReactNode 
 // eslint-disable-next-line complexity
 const CertificationDetailsSidebar: FC<CertificationDetailsSidebarProps> = (props: CertificationDetailsSidebarProps) => {
     const completed: boolean = !!props.certProgress?.completedAt
-
-    const tcaMonetizationEnabled: boolean = EnvironmentConfig.ENABLE_TCA_CERT_MONETIZATION || false
-
-    // fetch Stripe product data conditionally
-    const { product }: { product: StripeProduct | undefined }
-        = useGetStripeProduct(
-            tcaMonetizationEnabled && !completed && !props.certProgress
-                ? props.certification?.stripeProductId as string
-                : '',
-        )
-    const price: string
-        = Number((product?.default_price.unit_amount || 0) / 100)
-            .toFixed(2)
-
-    const suggestedRetailPrice: string = product?.metadata?.estimatedRetailPrice || '20'
 
     const canEdit: boolean = useMemo(() => !!props.profile?.roles?.includes(UserRole.tcaAdmin), [props.profile])
 
@@ -133,33 +115,11 @@ const CertificationDetailsSidebar: FC<CertificationDetailsSidebarProps> = (props
                         </span>
                         <span className='quote-main'>
                             <span className='strike'>
-                                $
-                                {suggestedRetailPrice}
+                                $20
                                 &nbsp;
                             </span>
-                            {tcaMonetizationEnabled ? (
-                                <>
-                                    <span>
-                                        $
-                                        {price}
-                                        &nbsp;
-                                    </span>
-                                    <span>one-time payment</span>
-                                    <Tooltip
-                                        content={renderTooltipContents(<IconSolid.CurrencyDollarIcon />, [
-                                            'One-off, non-recurring payment',
-                                        ])}
-                                        place='bottom'
-                                    >
-                                        <IconOutline.InformationCircleIcon className='tooltip-icon' />
-                                    </Tooltip>
-                                </>
-                            ) : (
-                                <>
-                                    <strong className={styles.freeLabel}>FREE</strong>
-                                    <span className='body-main-bold'>&nbsp;enrollment for a limited time</span>
-                                </>
-                            )}
+                            <strong className={styles.freeLabel}>FREE</strong>
+                            <span className='body-main-bold'>&nbsp;enrollment for a limited time</span>
                         </span>
                     </li>
                 )}
