@@ -1,6 +1,6 @@
 /* eslint-disable react/jsx-no-bind */
 
-import { FC, useCallback, useEffect, useState } from 'react'
+import { FC, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { TIMESHEETS_PAGE_SIZE } from '../../constants'
 import { useFetchPaidWorkPeriods } from '../../hooks'
@@ -14,14 +14,28 @@ import { LoadingSpinner } from '../LoadingSpinner'
 import { Pagination } from '../Pagination'
 import { TimesheetEngagementLink, TimesheetWorkPeriodLink } from '../TimesheetEngagementLink'
 
-import { formatWorkPeriod } from './work-period.utils'
+import { formatWorkPeriod, getCurrentMonthSoFar } from './work-period.utils'
 import { WorkPeriodFilters, WorkPeriodTextFilters } from './WorkPeriodFilters'
 import styles from './WorkPeriods.module.scss'
 
 /** A missing amount is unknown, not zero, so it shows as a dash. */
-function formatAmount(value: number | null): string {
+function formatAmount(value: number | null | undefined): string {
     return value === null || value === undefined ? '-' : formatCurrency(value)
 }
+
+/**
+ * The member payment and challenge fee of a row together, unknown only when both are. Summed in
+ * cents, like the totals, so the column does not pick up floating point drift.
+ */
+function getRowTotal(row: PaidWorkPeriodRow): number | undefined {
+    if (row.memberPaymentAmount === null && row.challengeFee === null) {
+        return undefined
+    }
+
+    return (Math.round((row.memberPaymentAmount ?? 0) * 100) + Math.round((row.challengeFee ?? 0) * 100)) / 100
+}
+
+const TOTAL_LABEL = 'Total Member Payments & Challenge Fees'
 
 const columnLabels = [
     'Engagement Name',
@@ -31,10 +45,11 @@ const columnLabels = [
     'Paid By',
     'Member Payment Amount',
     'Challenge Fee Amount',
+    TOTAL_LABEL,
 ]
 
 /** Amount columns, right-aligned like the amounts under them. */
-const numericColumnLabels = new Set(['Member Payment Amount', 'Challenge Fee Amount'])
+const numericColumnLabels = new Set(['Member Payment Amount', 'Challenge Fee Amount', TOTAL_LABEL])
 
 interface PaidWorkPeriodsTabProps {
     /** Leaves out assignments on the test projects the API is configured with. */
@@ -43,19 +58,27 @@ interface PaidWorkPeriodsTabProps {
 
 /**
  * What was paid for which work period: payments made from approved timesheets, over the dates they
- * paid, and payments made from the assignment without timesheets, on the date they were paid.
+ * paid, and payments made from the assignment without timesheets, on the date they were paid. It
+ * opens on the month so far; with a paid date range too, rows matching either range are listed.
  */
 export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkPeriodsTabProps) => {
     const excludeTestProjects = props.excludeTestProjects === true
     const [textFilters, setTextFilters] = useState<WorkPeriodTextFilters>({ assignee: '', engagement: '' })
-    const [fromDate, setFromDate] = useState<Date | undefined>()
-    const [toDate, setToDate] = useState<Date | undefined>()
+    // Opens on the month so far, like the Summary tab.
+    const defaultPeriod = useMemo(getCurrentMonthSoFar, [])
+    const [fromDate, setFromDate] = useState<Date | undefined>(defaultPeriod.fromDate)
+    const [toDate, setToDate] = useState<Date | undefined>(defaultPeriod.toDate)
+    const [paidFromDate, setPaidFromDate] = useState<Date | undefined>()
+    const [paidToDate, setPaidToDate] = useState<Date | undefined>()
     const [page, setPage] = useState<number>(1)
     const [perPage, setPerPage] = useState<number>(TIMESHEETS_PAGE_SIZE)
 
     const fromDateFilter = fromDate ? toWorkDateString(fromDate) : undefined
     const toDateFilter = toDate ? toWorkDateString(toDate) : undefined
+    const paidFromDateFilter = paidFromDate ? toWorkDateString(paidFromDate) : undefined
+    const paidToDateFilter = paidToDate ? toWorkDateString(paidToDate) : undefined
     const rangeError = getWorkPeriodRangeError(fromDate, toDate)
+        ?? getWorkPeriodRangeError(paidFromDate, paidToDate, 'paid date range')
 
     const handleTextFiltersChange = useCallback((filters: WorkPeriodTextFilters): void => {
         setTextFilters(current => (
@@ -67,7 +90,7 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
 
     useEffect(() => {
         setPage(1)
-    }, [excludeTestProjects, fromDateFilter, textFilters, toDateFilter])
+    }, [excludeTestProjects, fromDateFilter, paidFromDateFilter, paidToDateFilter, textFilters, toDateFilter])
 
     const result = useFetchPaidWorkPeriods(
         {
@@ -76,6 +99,8 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
             excludeTestProjects,
             fromDate: fromDateFilter,
             page,
+            paidFromDate: paidFromDateFilter,
+            paidToDate: paidToDateFilter,
             perPage,
             toDate: toDateFilter,
         },
@@ -83,6 +108,7 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
     )
     const rows = result.data?.data ?? []
     const totalCount = result.data?.meta.totalCount ?? 0
+    const totals = result.data?.totals
 
     function renderRow(row: PaidWorkPeriodRow): JSX.Element {
         const workPeriod = formatWorkPeriod(row.workPeriodStart, row.workPeriodEnd)
@@ -114,6 +140,7 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
                 <td>{row.paidByHandle || '-'}</td>
                 <td className={styles.numeric}>{formatAmount(row.memberPaymentAmount)}</td>
                 <td className={styles.numeric}>{formatAmount(row.challengeFee)}</td>
+                <td className={styles.numeric}>{formatAmount(getRowTotal(row))}</td>
             </tr>
         )
     }
@@ -139,6 +166,35 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
             return <LoadingSpinner />
         }
 
+        return (
+            <>
+                {renderTotals()}
+                {renderRows()}
+            </>
+        )
+    }
+
+    // Over every row the filters match, on all pages. Unknown while finance cannot be read.
+    function renderTotals(): JSX.Element {
+        const stats = [
+            { label: 'Total Member Payments', value: totals?.memberPaymentAmount },
+            { label: 'Total Challenge Fees', value: totals?.challengeFee },
+            { label: TOTAL_LABEL, value: totals?.total },
+        ]
+
+        return (
+            <dl className={styles.totals} aria-label='Totals'>
+                {stats.map(stat => (
+                    <div className={styles.totalItem} key={stat.label}>
+                        <dt>{stat.label}</dt>
+                        <dd>{formatAmount(stat.value)}</dd>
+                    </div>
+                ))}
+            </dl>
+        )
+    }
+
+    function renderRows(): JSX.Element {
         return (
             <div className={styles.tableWrap}>
                 <table className={styles.table}>
@@ -176,8 +232,12 @@ export const PaidWorkPeriodsTab: FC<PaidWorkPeriodsTabProps> = (props: PaidWorkP
                 fromDate={fromDate}
                 idPrefix='work-paid-work-periods'
                 onFromDateChange={setFromDate}
+                onPaidFromDateChange={setPaidFromDate}
+                onPaidToDateChange={setPaidToDate}
                 onTextFiltersChange={handleTextFiltersChange}
                 onToDateChange={setToDate}
+                paidFromDate={paidFromDate}
+                paidToDate={paidToDate}
                 toDate={toDate}
             />
 

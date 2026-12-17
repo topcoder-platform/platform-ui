@@ -2,6 +2,7 @@ import useSWR, { SWRResponse } from 'swr'
 
 import {
     PaidWorkPeriodListResponse,
+    PaidWorkPeriodQuery,
     WorkPeriodQuery,
     WorkPeriodSummaryResponse,
 } from '../models'
@@ -14,13 +15,15 @@ export interface UseFetchWorkPeriodsResult<TResponse> {
     mutate: SWRResponse<TResponse, Error>['mutate']
 }
 
-function toKey(name: string, query: WorkPeriodQuery): string[] {
+function toKey(name: string, query: PaidWorkPeriodQuery): string[] {
     return [
         name,
         query.engagement || '',
         query.assignee || '',
         query.fromDate || '',
         query.toDate || '',
+        query.paidFromDate || '',
+        query.paidToDate || '',
         query.excludeTestProjects ? 'exclude-test-projects' : '',
         String(query.page || ''),
         String(query.perPage || ''),
@@ -29,7 +32,7 @@ function toKey(name: string, query: WorkPeriodQuery): string[] {
 
 /** Loads the Paid Work Periods tab. The API scopes rows to the caller, like the Approved tab. */
 export function useFetchPaidWorkPeriods(
-    query: WorkPeriodQuery,
+    query: PaidWorkPeriodQuery,
     enabled: boolean = true,
 ): UseFetchWorkPeriodsResult<PaidWorkPeriodListResponse> {
     const result: SWRResponse<PaidWorkPeriodListResponse, Error> = useSWR<PaidWorkPeriodListResponse, Error>(

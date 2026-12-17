@@ -10,6 +10,14 @@ export interface WorkPeriodQuery {
     toDate?: string
 }
 
+/** The Paid Work Periods filters; with a work period too, a row matching either range is listed. */
+export interface PaidWorkPeriodQuery extends WorkPeriodQuery {
+    /** First day the payment was made, YYYY-MM-DD. */
+    paidFromDate?: string
+    /** Last day the payment was made, YYYY-MM-DD. */
+    paidToDate?: string
+}
+
 export interface WorkPeriodListMeta {
     page: number
     perPage: number
@@ -42,11 +50,20 @@ export interface PaidWorkPeriodRow {
     workPeriodStart: string
 }
 
+/** Totals over every row matching the filters, on all pages. */
+export interface PaidWorkPeriodTotals {
+    challengeFee: number
+    memberPaymentAmount: number
+    total: number
+}
+
 export interface PaidWorkPeriodListResponse {
     data: PaidWorkPeriodRow[]
     /** False when finance could not be read: payments made without timesheets are missing. */
     financeAvailable: boolean
     meta: WorkPeriodListMeta
+    /** Null when finance could not be read, as the amounts are unknown. */
+    totals?: PaidWorkPeriodTotals | null
 }
 
 export type WorkPeriodStatus = 'APPROVED' | 'NOT_SUBMITTED' | 'PAID' | 'PENDING_APPROVAL'

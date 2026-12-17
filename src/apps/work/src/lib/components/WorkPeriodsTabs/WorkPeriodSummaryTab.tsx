@@ -13,7 +13,7 @@ import { LoadingSpinner } from '../LoadingSpinner'
 import { Pagination } from '../Pagination'
 import { TimesheetEngagementLink, TimesheetWorkPeriodLink } from '../TimesheetEngagementLink'
 
-import { formatWorkPeriod } from './work-period.utils'
+import { formatWorkPeriod, getCurrentMonthSoFar } from './work-period.utils'
 import { WorkPeriodFilters, WorkPeriodTextFilters } from './WorkPeriodFilters'
 import styles from './WorkPeriods.module.scss'
 
@@ -32,16 +32,6 @@ const STATUS_CLASSES: Record<WorkPeriodStatus, string> = {
 }
 
 const columnLabels = ['Assignee', 'Work Period', 'Status']
-
-/** The month so far: the first of this month to today. */
-function getCurrentMonthSoFar(): { fromDate: Date, toDate: Date } {
-    const today = new Date()
-
-    return {
-        fromDate: new Date(today.getFullYear(), today.getMonth(), 1),
-        toDate: new Date(today.getFullYear(), today.getMonth(), today.getDate()),
-    }
-}
 
 function getPeriodError(fromDate?: Date, toDate?: Date): string | undefined {
     if (!fromDate || !toDate) {
