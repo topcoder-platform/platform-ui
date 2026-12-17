@@ -32,6 +32,12 @@ export enum EngagementLeadStatusUpdate {
     LOST = 'LOST',
 }
 
+/** Who put a lead on hold or lost it. */
+export enum EngagementLeadStatusInitiator {
+    TOPCODER = 'TOPCODER',
+    ACCOUNT = 'ACCOUNT',
+}
+
 export enum EngagementModel {
     TIME_AND_MATERIAL = 'TIME_AND_MATERIAL',
     FIXED_PRICE = 'FIXED_PRICE',
@@ -103,8 +109,15 @@ export interface EngagementLead {
     /** Oldest first. */
     notes?: EngagementLeadNote[]
     status: EngagementLeadStatus | string
-    /** Why the lead was rejected; set only while it is rejected. */
+    /** Why the lead was lost; set only while it is lost. */
     rejectionReason?: string | null
+    /** Why the lead was put on hold; set only while it is on hold. */
+    onHoldReason?: string | null
+    /**
+     * Who put the lead on hold or lost it; set only while it is on hold or lost. Leads put on hold or
+     * lost before this was recorded have none.
+     */
+    statusInitiatedBy?: EngagementLeadStatusInitiator | string | null
     convertedEngagementId?: string | null
     createdAt: string
     updatedAt: string
