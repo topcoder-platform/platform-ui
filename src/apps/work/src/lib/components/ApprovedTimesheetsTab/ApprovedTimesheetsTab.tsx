@@ -165,13 +165,19 @@ export const ApprovedTimesheetsTab: FC<ApprovedTimesheetsTabProps> = (
     const payableRows = useMemo(() => rows.filter(row => !row.paid), [rows])
     const totalCount = approvedTimesheetsResult.meta?.totalCount ?? 0
 
+    // Only clamp against a page count the API reported. While another page loads there is no
+    // meta yet, and clamping then would send the first page change straight back to page 1.
     useEffect(() => {
-        const totalPages = Math.max(1, approvedTimesheetsResult.meta?.totalPages ?? 1)
+        if (!approvedTimesheetsResult.meta) {
+            return
+        }
+
+        const totalPages = Math.max(1, approvedTimesheetsResult.meta.totalPages)
 
         if (page > totalPages) {
             setPage(totalPages)
         }
-    }, [approvedTimesheetsResult.meta?.totalPages, page])
+    }, [approvedTimesheetsResult.meta, page])
 
     const selected = useMemo(() => Object.values(selectedRows), [selectedRows])
     const isAllOnPageSelected = payableRows.length > 0 && payableRows.every(row => !!selectedRows[row.id])

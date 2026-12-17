@@ -100,7 +100,12 @@ jest.mock('../LoadingSpinner', () => ({
     LoadingSpinner: () => <div>Loading</div>,
 }))
 jest.mock('../Pagination', () => ({
-    Pagination: (props: { total: number }) => <div>{`Pagination: ${props.total}`}</div>,
+    Pagination: (props: { onPageChange: (page: number) => void, page: number, total: number }) => (
+        <div>
+            {`Pagination: ${props.total}`}
+            <button onClick={() => props.onPageChange(props.page + 1)} type='button'>Next page</button>
+        </div>
+    ),
 }))
 
 const mockedUseFetch = useFetchPendingApprovalTimesheets as jest.MockedFunction<
@@ -478,5 +483,30 @@ describe('PendingTimesheetApprovalsTab', () => {
 
         expect(screen.getByText('No timesheets are pending approval.'))
             .toBeTruthy()
+    })
+
+    it('stays on the next page while it loads, instead of going back to the first', () => {
+        mockedUseFetch.mockImplementation(query => (query.page === 1
+            ? {
+                error: undefined,
+                isLoading: false,
+                meta: { page: 1, perPage: 50, totalCount: 120, totalPages: 3 },
+                mutate,
+                rows,
+            }
+            // The next page is not loaded yet, so there is no meta to clamp against.
+            : {
+                error: undefined,
+                isLoading: true,
+                meta: undefined,
+                mutate,
+                rows: [],
+            }) as never)
+
+        render(<PendingTimesheetApprovalsTab />)
+        fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+
+        expect(mockedUseFetch.mock.calls[mockedUseFetch.mock.calls.length - 1][0].page)
+            .toBe(2)
     })
 })
