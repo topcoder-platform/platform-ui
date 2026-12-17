@@ -9,9 +9,14 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000
  *
  * @param fromDate first day of the period.
  * @param toDate last day of the period.
+ * @param rangeLabel what the range is, for the too-long message; the work period by default.
  * @returns the message to show in place of the list, or undefined.
  */
-export function getWorkPeriodRangeError(fromDate?: Date, toDate?: Date): string | undefined {
+export function getWorkPeriodRangeError(
+    fromDate?: Date,
+    toDate?: Date,
+    rangeLabel: string = 'work period',
+): string | undefined {
     if (!fromDate || !toDate) {
         return undefined
     }
@@ -22,7 +27,7 @@ export function getWorkPeriodRangeError(fromDate?: Date, toDate?: Date): string 
 
     // Rounded, so a daylight saving change inside the period does not shift the day count.
     if (Math.round((toDate.getTime() - fromDate.getTime()) / DAY_IN_MS) + 1 > WORK_PERIOD_MAX_DAYS) {
-        return `The work period cannot span more than ${WORK_PERIOD_MAX_DAYS} days.`
+        return `The ${rangeLabel} cannot span more than ${WORK_PERIOD_MAX_DAYS} days.`
     }
 
     return undefined

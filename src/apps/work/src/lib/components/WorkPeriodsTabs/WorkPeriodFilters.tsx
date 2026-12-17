@@ -20,9 +20,17 @@ interface WorkPeriodFiltersProps {
     onTextFiltersChange: (filters: WorkPeriodTextFilters) => void
     onFromDateChange: (date: Date | undefined) => void
     onToDateChange: (date: Date | undefined) => void
+    /** Paid Date From and To are shown only when the tab handles them. */
+    paidFromDate?: Date
+    paidToDate?: Date
+    onPaidFromDateChange?: (date: Date | undefined) => void
+    onPaidToDateChange?: (date: Date | undefined) => void
 }
 
-/** Engagement name, assignee and work period filters, shared by the Work Periods tabs. */
+/**
+ * Engagement name, assignee and work period filters, shared by the Work Periods tabs, and the paid
+ * date filters of the tabs that have them.
+ */
 export const WorkPeriodFilters: FC<WorkPeriodFiltersProps> = (props: WorkPeriodFiltersProps) => {
     const onTextFiltersChange = props.onTextFiltersChange
     const [engagementInput, setEngagementInput] = useState<string>('')
@@ -54,6 +62,16 @@ export const WorkPeriodFilters: FC<WorkPeriodFiltersProps> = (props: WorkPeriodF
     function handleToDateChange(date: Date | null): void {
         props.onToDateChange(date ?? undefined)
     }
+
+    function handlePaidFromDateChange(date: Date | null): void {
+        props.onPaidFromDateChange?.(date ?? undefined)
+    }
+
+    function handlePaidToDateChange(date: Date | null): void {
+        props.onPaidToDateChange?.(date ?? undefined)
+    }
+
+    const showPaidDates = !!props.onPaidFromDateChange && !!props.onPaidToDateChange
 
     return (
         <div className={styles.filters}>
@@ -112,6 +130,36 @@ export const WorkPeriodFilters: FC<WorkPeriodFiltersProps> = (props: WorkPeriodF
                     onChange={handleToDateChange}
                 />
             </div>
+
+            {showPaidDates && (
+                <>
+                    <div className={styles.filterField}>
+                        <InputDatePicker
+                            className={styles.datePicker}
+                            classNameWrapper={styles.datePickerWrapper}
+                            date={props.paidFromDate}
+                            disabled={false}
+                            isClearable
+                            label='Paid date from'
+                            maxDate={props.paidToDate}
+                            onChange={handlePaidFromDateChange}
+                        />
+                    </div>
+
+                    <div className={styles.filterField}>
+                        <InputDatePicker
+                            className={styles.datePicker}
+                            classNameWrapper={styles.datePickerWrapper}
+                            date={props.paidToDate}
+                            disabled={false}
+                            isClearable
+                            label='Paid date to'
+                            minDate={props.paidFromDate}
+                            onChange={handlePaidToDateChange}
+                        />
+                    </div>
+                </>
+            )}
         </div>
     )
 }

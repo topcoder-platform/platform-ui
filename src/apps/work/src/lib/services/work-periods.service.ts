@@ -3,11 +3,12 @@ import { xhrGetAsync } from '~/libs/core'
 import { ENGAGEMENTS_ROOT_API_URL } from '../constants'
 import {
     PaidWorkPeriodListResponse,
+    PaidWorkPeriodQuery,
     WorkPeriodQuery,
     WorkPeriodSummaryResponse,
 } from '../models'
 
-function toQueryString(query: WorkPeriodQuery): string {
+function toQueryString(query: PaidWorkPeriodQuery): string {
     const params = new URLSearchParams()
 
     if (query.engagement?.trim()) {
@@ -24,6 +25,14 @@ function toQueryString(query: WorkPeriodQuery): string {
 
     if (query.toDate) {
         params.set('toDate', query.toDate)
+    }
+
+    if (query.paidFromDate) {
+        params.set('paidFromDate', query.paidFromDate)
+    }
+
+    if (query.paidToDate) {
+        params.set('paidToDate', query.paidToDate)
     }
 
     if (query.excludeTestProjects) {
@@ -50,10 +59,11 @@ function normalizeError(error: unknown, fallbackMessage: string): Error {
 }
 
 /**
- * Payments made for a work period, for the Paid Work Periods tab. Timesheet payments cover the dates
- * of the entries they paid; payments made without timesheets are placed on their paid date.
+ * Payments made for a work period or paid inside a date range, for the Paid Work Periods tab.
+ * Timesheet payments cover the dates of the entries they paid; payments made without timesheets are
+ * placed on their paid date.
  */
-export async function fetchPaidWorkPeriods(query: WorkPeriodQuery): Promise<PaidWorkPeriodListResponse> {
+export async function fetchPaidWorkPeriods(query: PaidWorkPeriodQuery): Promise<PaidWorkPeriodListResponse> {
     try {
         return await xhrGetAsync<PaidWorkPeriodListResponse>(
             `${ENGAGEMENTS_ROOT_API_URL}/timesheets/work-periods/paid${toQueryString(query)}`,

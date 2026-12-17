@@ -83,12 +83,21 @@ function buildRow(overrides: Partial<PaidWorkPeriodRow> = {}): PaidWorkPeriodRow
 describe('PaidWorkPeriodsTab', () => {
     const mutate = jest.fn()
 
-    function mockRows(rows: PaidWorkPeriodRow[], financeAvailable: boolean = true): void {
+    function mockRows(
+        rows: PaidWorkPeriodRow[],
+        financeAvailable: boolean = true,
+        totals: { challengeFee: number, memberPaymentAmount: number, total: number } | null = {
+            challengeFee: 120,
+            memberPaymentAmount: 1200,
+            total: 1320,
+        },
+    ): void {
         mockedUseFetch.mockReturnValue({
             data: {
                 data: rows,
                 financeAvailable,
                 meta: { page: 1, perPage: 50, totalCount: rows.length, totalPages: 1 },
+                totals,
             },
             error: undefined,
             isLoading: false,
@@ -98,6 +107,7 @@ describe('PaidWorkPeriodsTab', () => {
 
     beforeEach(() => {
         jest.useFakeTimers()
+        jest.setSystemTime(new Date(2026, 11, 17, 12))
         jest.clearAllMocks()
         mockRows([
             buildRow(),
@@ -132,6 +142,7 @@ describe('PaidWorkPeriodsTab', () => {
                 'Paid By',
                 'Member Payment Amount',
                 'Challenge Fee Amount',
+                'Total Member Payments & Challenge Fees',
             ])
 
         const [, timesheetRow, assignmentRow] = screen.getAllByRole('row')
@@ -147,6 +158,7 @@ describe('PaidWorkPeriodsTab', () => {
                 'maryj',
                 '$800.00',
                 '$120.00',
+                '$920.00',
             ])
         expect(within(timesheetRow)
             .getByRole('link', { name: 'Nov 2, 2026 - Nov 6, 2026' })
@@ -165,6 +177,8 @@ describe('PaidWorkPeriodsTab', () => {
                 '-',
                 '$400.00',
                 '-',
+                // A missing challenge fee adds nothing to the total.
+                '$400.00',
             ])
         expect(within(assignmentRow)
             .queryByRole('link', { name: 'Nov 12, 2026' }))
@@ -178,7 +192,11 @@ describe('PaidWorkPeriodsTab', () => {
         const [, timesheetRow] = screen.getAllByRole('row')
         const cells = within(timesheetRow)
             .getAllByRole('cell')
-        const amountLabels = ['Member Payment Amount', 'Challenge Fee Amount']
+        const amountLabels = [
+            'Member Payment Amount',
+            'Challenge Fee Amount',
+            'Total Member Payments & Challenge Fees',
+        ]
 
         amountLabels.forEach(label => {
             const index = headers.findIndex(header => header.textContent === label)
@@ -240,6 +258,71 @@ describe('PaidWorkPeriodsTab', () => {
             .toHaveBeenLastCalledWith(expect.anything(), false)
         expect(screen.getByText('The work period cannot span more than 45 days.'))
             .toBeTruthy()
+    })
+
+    it('opens on the month so far', () => {
+        render(<PaidWorkPeriodsTab />)
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(
+                expect.objectContaining({ fromDate: '2026-12-01', toDate: '2026-12-17' }),
+                true,
+            )
+    })
+
+    it('filters by paid date as well as work period', () => {
+        render(<PaidWorkPeriodsTab />)
+
+        fireEvent.change(screen.getByLabelText('Paid date from'), { target: { value: '2026-11-01' } })
+        fireEvent.change(screen.getByLabelText('Paid date to'), { target: { value: '2026-11-30' } })
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    fromDate: '2026-12-01',
+                    page: 1,
+                    paidFromDate: '2026-11-01',
+                    paidToDate: '2026-11-30',
+                    toDate: '2026-12-17',
+                }),
+                true,
+            )
+    })
+
+    it('does not request a paid date range longer than 45 days', () => {
+        render(<PaidWorkPeriodsTab />)
+
+        fireEvent.change(screen.getByLabelText('Paid date from'), { target: { value: '2026-10-01' } })
+        fireEvent.change(screen.getByLabelText('Paid date to'), { target: { value: '2026-11-15' } })
+
+        expect(mockedUseFetch)
+            .toHaveBeenLastCalledWith(expect.anything(), false)
+        expect(screen.getByText('The paid date range cannot span more than 45 days.'))
+            .toBeTruthy()
+    })
+
+    it('shows the totals of every matching row above the list', () => {
+        render(<PaidWorkPeriodsTab />)
+
+        const totals = within(screen.getByLabelText('Totals'))
+        expect(totals.getByText('Total Member Payments').nextSibling?.textContent)
+            .toBe('$1,200.00')
+        expect(totals.getByText('Total Challenge Fees').nextSibling?.textContent)
+            .toBe('$120.00')
+        expect(totals.getByText('Total Member Payments & Challenge Fees').nextSibling?.textContent)
+            .toBe('$1,320.00')
+    })
+
+    it('shows the totals as unknown when finance cannot be read', () => {
+        mockRows([buildRow({ challengeFee: null, memberPaymentAmount: null })], false, null)
+
+        render(<PaidWorkPeriodsTab />)
+
+        const totals = within(screen.getByLabelText('Totals'))
+        expect(totals.getByText('Total Member Payments').nextSibling?.textContent)
+            .toBe('-')
+        expect(totals.getByText('Total Member Payments & Challenge Fees').nextSibling?.textContent)
+            .toBe('-')
     })
 
     it('says when payment details could not be read', () => {

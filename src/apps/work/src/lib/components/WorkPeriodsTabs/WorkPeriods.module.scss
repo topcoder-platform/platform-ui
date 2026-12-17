@@ -73,6 +73,31 @@
     }
 }
 
+.totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 32px;
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px solid $black-10;
+    border-radius: 8px;
+
+    dt {
+        color: $black-60;
+        font-size: 13px;
+    }
+
+    dd {
+        margin: 4px 0 0;
+        font-size: 16px;
+        font-weight: 600;
+    }
+}
+
+.totalItem {
+    min-width: 0;
+}
+
 .notice {
     margin: 0;
     color: $orange-140;
