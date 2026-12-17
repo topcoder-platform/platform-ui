@@ -101,14 +101,22 @@ export const fetchEngagementLeadPrefill = async (
  * @param status New status.
  * @param reason Why the lead is rejected; the API requires it for REJECTED.
  */
+/**
+ * Moves a lead to another status. On Hold and Lost need the reason and who initiated them.
+ */
 export const updateEngagementLeadStatus = async (
     leadId: string,
     status: string,
     reason?: string,
+    initiatedBy?: string,
 ): Promise<EngagementLead> => (
-    xhrPatchAsync<{ reason?: string, status: string }, EngagementLead>(
+    xhrPatchAsync<{ initiatedBy?: string, reason?: string, status: string }, EngagementLead>(
         `${LEADS_URL}/${leadId}/status`,
-        reason === undefined ? { status } : { reason, status },
+        {
+            status,
+            ...(reason === undefined ? {} : { reason }),
+            ...(initiatedBy === undefined ? {} : { initiatedBy }),
+        },
     )
 )
 

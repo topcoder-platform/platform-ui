@@ -17,6 +17,7 @@ import {
 } from '../../../config/routes.config'
 import {
     EngagementLead,
+    EngagementLeadStatusInitiator,
     EngagementLeadStatusUpdate,
     EngagementLeadType,
 } from '../../../lib/models/EngagementLead.model'
@@ -30,7 +31,11 @@ import {
 } from '../../../lib/components'
 import { EngagementLeadNotesModal } from '../../../lib/components/EngagementLeadNotesModal'
 import { FlexiTalentCalculatorModal } from '../../../lib/components/FlexiTalentCalculatorModal'
-import { RejectEngagementLeadModal } from '../../../lib/components/RejectEngagementLeadModal'
+import {
+    LeadStatusReasonKind,
+    LeadStatusReasonModal,
+    LEAD_STATUS_INITIATOR_OPTIONS,
+} from '../../../lib/components/LeadStatusReasonModal'
 import {
     extractErrorMessage,
     showErrorToast,
@@ -95,7 +100,8 @@ export const EngagementLeadDetailPage: FC = () => {
     const [updatingStatus, setUpdatingStatus] = useState<boolean>(false)
     const [projectId, setProjectId] = useState<string>('')
     const [viewingEngagement, setViewingEngagement] = useState<boolean>(false)
-    const [rejecting, setRejecting] = useState<boolean>(false)
+    // Set while the On Hold or Lost modal asks for who initiated it and why.
+    const [reasonKind, setReasonKind] = useState<LeadStatusReasonKind | undefined>(undefined)
     const [notesOpen, setNotesOpen] = useState<boolean>(false)
     const [calculatorOpen, setCalculatorOpen] = useState<boolean>(false)
 
@@ -137,6 +143,7 @@ export const EngagementLeadDetailPage: FC = () => {
     const handleStatusUpdate = useCallback(async (
         status: EngagementLeadStatusUpdate,
         reason?: string,
+        initiatedBy?: EngagementLeadStatusInitiator,
     ): Promise<void> => {
         if (!leadId || updatingStatus) {
             return
@@ -145,9 +152,9 @@ export const EngagementLeadDetailPage: FC = () => {
         setUpdatingStatus(true)
 
         try {
-            const updated = await updateEngagementLeadStatus(leadId, status, reason)
+            const updated = await updateEngagementLeadStatus(leadId, status, reason, initiatedBy)
             setLead(updated)
-            setRejecting(false)
+            setReasonKind(undefined)
             showSuccessToast('Lead status updated.')
         } catch (err: unknown) {
             showErrorToast(extractErrorMessage(err, 'Unable to update lead status.'))
@@ -202,8 +209,9 @@ export const EngagementLeadDetailPage: FC = () => {
 
     const currentStatusValue = lead ? getLeadStatusUpdateValue(String(lead.status)) : undefined
 
-    // Picking a status saves it straight away, except Lost, which asks for a reason first. The
-    // dropdown follows the saved lead, so it stays on the current status until the update lands.
+    // Picking a status saves it straight away, except On Hold and Lost, which first ask who initiated
+    // it and why. The dropdown follows the saved lead, so it stays on the current status until the
+    // update lands.
     function handleStatusSelect(event: ChangeEvent<HTMLSelectElement>): void {
         const status = event.target.value as EngagementLeadStatusUpdate
 
@@ -211,8 +219,8 @@ export const EngagementLeadDetailPage: FC = () => {
             return
         }
 
-        if (status === EngagementLeadStatusUpdate.LOST) {
-            setRejecting(true)
+        if (status === EngagementLeadStatusUpdate.LOST || status === EngagementLeadStatusUpdate.ON_HOLD) {
+            setReasonKind(status === EngagementLeadStatusUpdate.LOST ? 'LOST' : 'ON_HOLD')
             return
         }
 
@@ -221,6 +229,13 @@ export const EngagementLeadDetailPage: FC = () => {
     }
 
     const canCreateEngagement = lead && canCreateEngagementFromLead(lead)
+    // Only a lead that is on hold or lost has an initiator; older ones may have none.
+    const statusInitiatedByLabel = (
+        currentStatusValue === EngagementLeadStatusUpdate.LOST
+        || currentStatusValue === EngagementLeadStatusUpdate.ON_HOLD
+    )
+        ? LEAD_STATUS_INITIATOR_OPTIONS.find(option => option.value === lead?.statusInitiatedBy)?.label
+        : undefined
 
     return (
         <PageWrapper
@@ -337,8 +352,24 @@ export const EngagementLeadDetailPage: FC = () => {
                         {currentStatusValue === EngagementLeadStatusUpdate.LOST && lead.rejectionReason && (
                             <DetailField
                                 fullWidth
-                                label='Rejection Reason'
+                                label='Lost Reason'
                                 value={lead.rejectionReason}
+                            />
+                        )}
+
+                        {currentStatusValue === EngagementLeadStatusUpdate.ON_HOLD && lead.onHoldReason && (
+                            <DetailField
+                                fullWidth
+                                label='On Hold Reason'
+                                value={lead.onHoldReason}
+                            />
+                        )}
+
+                        {statusInitiatedByLabel && (
+                            <DetailField
+                                fullWidth
+                                label='Initiated By'
+                                value={statusInitiatedByLabel}
                             />
                         )}
 
@@ -430,13 +461,22 @@ export const EngagementLeadDetailPage: FC = () => {
                     />
                 )}
 
-                {rejecting && lead && (
-                    <RejectEngagementLeadModal
+                {reasonKind && lead && (
+                    <LeadStatusReasonModal
+                        // A fresh modal for each status, so On Hold does not keep what was typed for Lost.
+                        key={reasonKind}
+                        kind={reasonKind}
                         leadId={lead.id}
                         saving={updatingStatus}
-                        onCancel={() => setRejecting(false)}
-                        onConfirm={reason => {
-                            handleStatusUpdate(EngagementLeadStatusUpdate.LOST, reason)
+                        onCancel={() => setReasonKind(undefined)}
+                        onConfirm={(reason, initiatedBy) => {
+                            handleStatusUpdate(
+                                reasonKind === 'LOST'
+                                    ? EngagementLeadStatusUpdate.LOST
+                                    : EngagementLeadStatusUpdate.ON_HOLD,
+                                reason,
+                                initiatedBy,
+                            )
                                 .catch(() => undefined)
                         }}
                     />

@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import {
     EngagementLead,
     EngagementLeadStatus,
+    EngagementLeadStatusInitiator,
     EngagementLeadStatusUpdate,
     EngagementLeadType,
 } from '../../../lib/models/EngagementLead.model'
@@ -245,7 +246,6 @@ describe('EngagementLeadDetailPage', () => {
         [EngagementLeadStatusUpdate.SCREENING, EngagementLeadStatus.SCREENING, 'Screening'],
         [EngagementLeadStatusUpdate.FULFILLED, EngagementLeadStatus.FULFILLED, 'Fulfilled'],
         [EngagementLeadStatusUpdate.NEW, EngagementLeadStatus.SUBMITTED, 'New'],
-        [EngagementLeadStatusUpdate.ON_HOLD, EngagementLeadStatus.ON_HOLD_SOURCING, 'On Hold Sourcing'],
     ])('saves %s as soon as it is picked', async (value, saved, label) => {
         mockUpdateStatus.mockResolvedValue({ ...baseLead, status: saved })
         await renderLead({ ...baseLead, status: EngagementLeadStatus.SOURCING })
@@ -254,7 +254,7 @@ describe('EngagementLeadDetailPage', () => {
 
         await waitFor(() => {
             expect(mockUpdateStatus)
-                .toHaveBeenCalledWith('lead-1', value, undefined)
+                .toHaveBeenCalledWith('lead-1', value, undefined, undefined)
         })
         expect(await screen.findByText(label, { selector: 'span' }))
             .toBeInTheDocument()
@@ -312,41 +312,96 @@ describe('EngagementLeadDetailPage', () => {
             .toBeNull()
     })
 
-    it('asks for a reason before marking a lead lost', async () => {
+    it.each([
+        [
+            EngagementLeadStatusUpdate.LOST,
+            'Mark Lost',
+            'Reason',
+            EngagementLeadStatus.LOST_SCREENING,
+            'Lost Screening',
+            'Lost Reason',
+            EngagementLeadStatusInitiator.ACCOUNT,
+            'Account',
+        ],
+        [
+            EngagementLeadStatusUpdate.ON_HOLD,
+            'Mark On Hold',
+            'On Hold Reason',
+            EngagementLeadStatus.ON_HOLD_SCREENING,
+            'On Hold Screening',
+            'On Hold Reason',
+            EngagementLeadStatusInitiator.TOPCODER,
+            'Topcoder',
+        ],
+    ])('asks who initiated it and why before marking a lead %s', async (
+        value,
+        confirmLabel,
+        reasonLabel,
+        saved,
+        savedLabel,
+        shownReasonLabel,
+        initiatedBy,
+        initiatedByLabel,
+    ) => {
+        const isLost = value === EngagementLeadStatusUpdate.LOST
         mockUpdateStatus.mockResolvedValue({
             ...baseLead,
-            rejectionReason: 'Budget was cut.',
-            status: EngagementLeadStatus.LOST_SCREENING,
+            onHoldReason: isLost ? undefined : 'Budget was cut.',
+            rejectionReason: isLost ? 'Budget was cut.' : undefined,
+            status: saved,
+            statusInitiatedBy: initiatedBy,
         })
         await renderLead({ ...baseLead, status: EngagementLeadStatus.SCREENING })
 
-        fireEvent.change(getStatusSelect(), { target: { value: EngagementLeadStatusUpdate.LOST } })
+        fireEvent.change(getStatusSelect(), { target: { value } })
 
         const dialog = screen.getByRole('dialog')
         const confirm = within(dialog)
-            .getByRole('button', { name: 'Mark Lost' })
+            .getByRole('button', { name: confirmLabel })
         expect(confirm)
             .toBeDisabled()
         expect(mockUpdateStatus)
             .not
             .toHaveBeenCalled()
-        // The dropdown stays on the lead's status until the lead is actually lost.
+        // The dropdown stays on the lead's status until the update is saved.
         expect(getStatusSelect().value)
             .toBe(EngagementLeadStatusUpdate.SCREENING)
 
+        await userEvent.selectOptions(within(dialog)
+            .getByLabelText('Initiated by'), initiatedByLabel)
         await userEvent.type(within(dialog)
-            .getByLabelText('Rejection reason'), 'Budget was cut.')
+            .getByLabelText(reasonLabel), 'Budget was cut.')
         await userEvent.click(confirm)
 
         await waitFor(() => expect(mockUpdateStatus)
-            .toHaveBeenCalledWith('lead-1', EngagementLeadStatusUpdate.LOST, 'Budget was cut.'))
-        expect(await screen.findByText('Lost Screening'))
+            .toHaveBeenCalledWith('lead-1', value, 'Budget was cut.', initiatedBy))
+        expect(await screen.findByText(savedLabel, { selector: 'span' }))
             .toBeInTheDocument()
-        expect(screen.getByText('Rejection Reason'))
+        expect(screen.getByText(shownReasonLabel))
             .toBeInTheDocument()
         expect(screen.getByText('Budget was cut.'))
             .toBeInTheDocument()
+        expect(screen.getByText('Initiated By'))
+            .toBeInTheDocument()
+        expect(screen.getByText(initiatedByLabel))
+            .toBeInTheDocument()
         expect(screen.queryByRole('dialog'))
             .toBeNull()
+    })
+
+    it('does not change the status when the On Hold modal is cancelled', async () => {
+        await renderLead({ ...baseLead, status: EngagementLeadStatus.SOURCING })
+
+        fireEvent.change(getStatusSelect(), { target: { value: EngagementLeadStatusUpdate.ON_HOLD } })
+        await userEvent.click(within(screen.getByRole('dialog'))
+            .getByRole('button', { name: 'Cancel' }))
+
+        expect(screen.queryByRole('dialog'))
+            .toBeNull()
+        expect(mockUpdateStatus)
+            .not
+            .toHaveBeenCalled()
+        expect(getStatusSelect().value)
+            .toBe(EngagementLeadStatusUpdate.SOURCING)
     })
 })
