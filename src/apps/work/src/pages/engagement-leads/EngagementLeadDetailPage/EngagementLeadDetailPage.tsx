@@ -1,6 +1,7 @@
 /* eslint-disable react/jsx-no-bind */
 
 import {
+    ChangeEvent,
     FC,
     useCallback,
     useEffect,
@@ -16,7 +17,7 @@ import {
 } from '../../../config/routes.config'
 import {
     EngagementLead,
-    EngagementLeadStatus,
+    EngagementLeadStatusUpdate,
     EngagementLeadType,
 } from '../../../lib/models/EngagementLead.model'
 import {
@@ -40,7 +41,8 @@ import {
     canCreateEngagementFromLead,
     getEngagementLeadsTabPath,
     getLeadDisplayStatus,
-    getLeadStatusTransitions,
+    getLeadStatusUpdateValue,
+    LEAD_STATUS_UPDATE_OPTIONS,
 } from '../../../lib/utils/engagement-leads.utils'
 import {
     openResolvedUrlInNewTab,
@@ -67,14 +69,6 @@ function formatDate(value: string): string {
 
 function formatBoolean(value: boolean): string {
     return value ? 'Yes' : 'No'
-}
-
-const STATUS_ACTION_LABELS: Partial<Record<EngagementLeadStatus, string>> = {
-    [EngagementLeadStatus.UNDER_REVIEW]: 'Mark Under Review',
-    [EngagementLeadStatus.FULFILLED]: 'Mark Fulfilled',
-    [EngagementLeadStatus.REJECTED]: 'Mark Lost',
-    [EngagementLeadStatus.PARTIALLY_FULFILLED]: 'Mark Partially Fulfilled',
-    [EngagementLeadStatus.ON_HOLD]: 'Mark On Hold',
 }
 
 interface DetailFieldProps {
@@ -140,7 +134,10 @@ export const EngagementLeadDetailPage: FC = () => {
             .catch(() => undefined)
     }, [loadLead])
 
-    const handleStatusUpdate = useCallback(async (status: EngagementLeadStatus, reason?: string): Promise<void> => {
+    const handleStatusUpdate = useCallback(async (
+        status: EngagementLeadStatusUpdate,
+        reason?: string,
+    ): Promise<void> => {
         if (!leadId || updatingStatus) {
             return
         }
@@ -203,7 +200,26 @@ export const EngagementLeadDetailPage: FC = () => {
         }
     }, [lead?.convertedEngagementId, viewingEngagement])
 
-    const statusTransitions = lead ? getLeadStatusTransitions(String(lead.status)) : []
+    const currentStatusValue = lead ? getLeadStatusUpdateValue(String(lead.status)) : undefined
+
+    // Picking a status saves it straight away, except Lost, which asks for a reason first. The
+    // dropdown follows the saved lead, so it stays on the current status until the update lands.
+    function handleStatusSelect(event: ChangeEvent<HTMLSelectElement>): void {
+        const status = event.target.value as EngagementLeadStatusUpdate
+
+        if (status === currentStatusValue) {
+            return
+        }
+
+        if (status === EngagementLeadStatusUpdate.LOST) {
+            setRejecting(true)
+            return
+        }
+
+        handleStatusUpdate(status)
+            .catch(() => undefined)
+    }
+
     const canCreateEngagement = lead && canCreateEngagementFromLead(lead)
 
     return (
@@ -232,25 +248,22 @@ export const EngagementLeadDetailPage: FC = () => {
                                 {getLeadDisplayStatus(String(lead.status))}
                             </span>
 
-                            {statusTransitions.map(status => (
-                                <Button
-                                    key={status}
-                                    secondary
+                            <label className={styles.statusSelectField} htmlFor='lead-status'>
+                                <span>Status</span>
+                                <select
+                                    className={styles.statusSelect}
                                     disabled={updatingStatus}
-                                    onClick={() => {
-                                        // Rejecting needs a reason, so it goes through the modal.
-                                        if (status === EngagementLeadStatus.REJECTED) {
-                                            setRejecting(true)
-                                            return
-                                        }
-
-                                        handleStatusUpdate(status)
-                                            .catch(() => undefined)
-                                    }}
+                                    id='lead-status'
+                                    onChange={handleStatusSelect}
+                                    value={currentStatusValue}
                                 >
-                                    {STATUS_ACTION_LABELS[status]}
-                                </Button>
-                            ))}
+                                    {LEAD_STATUS_UPDATE_OPTIONS.map(option => (
+                                        <option key={option.value} value={option.value}>
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
 
                             {/* Same Notes and Cost Calculator as the leads list. The trigger is blurred
                                 so the tooltip does not reopen when the modal hands focus back. */}
@@ -321,7 +334,7 @@ export const EngagementLeadDetailPage: FC = () => {
                             />
                         )}
 
-                        {lead.status === EngagementLeadStatus.REJECTED && lead.rejectionReason && (
+                        {currentStatusValue === EngagementLeadStatusUpdate.LOST && lead.rejectionReason && (
                             <DetailField
                                 fullWidth
                                 label='Rejection Reason'
@@ -423,7 +436,7 @@ export const EngagementLeadDetailPage: FC = () => {
                         saving={updatingStatus}
                         onCancel={() => setRejecting(false)}
                         onConfirm={reason => {
-                            handleStatusUpdate(EngagementLeadStatus.REJECTED, reason)
+                            handleStatusUpdate(EngagementLeadStatusUpdate.LOST, reason)
                                 .catch(() => undefined)
                         }}
                     />

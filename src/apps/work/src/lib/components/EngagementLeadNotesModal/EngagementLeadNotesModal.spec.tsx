@@ -136,7 +136,7 @@ describe('EngagementLeadNotesModal', () => {
 
     it.each([
         EngagementLeadStatus.CONVERTED,
-        EngagementLeadStatus.REJECTED,
+        EngagementLeadStatus.LOST_SOURCING,
     ])('adds notes to a %s lead', async status => {
         const lead = { ...baseLead, notes: [earlierNote], status }
         mockAddNote.mockResolvedValue(lead)

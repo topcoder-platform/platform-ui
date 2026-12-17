@@ -1,18 +1,35 @@
 import type { Skill } from './Skill.model'
 
 /**
- * SUBMITTED shows as New and REJECTED as Lost. QUALIFIED and CONVERTED are retired: existing leads in
- * either were moved to UNDER_REVIEW, and leads stay under review once an engagement is created from them.
+ * SUBMITTED shows as New. Leads go through Sourcing and then Screening, and On Hold and Lost keep
+ * the stage the lead was in. QUALIFIED and CONVERTED are retired and count as Sourcing.
  */
 export enum EngagementLeadStatus {
     SUBMITTED = 'SUBMITTED',
-    UNDER_REVIEW = 'UNDER_REVIEW',
+    SOURCING = 'SOURCING',
+    SCREENING = 'SCREENING',
     QUALIFIED = 'QUALIFIED',
     CONVERTED = 'CONVERTED',
-    REJECTED = 'REJECTED',
+    FULFILLED = 'FULFILLED',
+    PARTIALLY_FULFILLED = 'PARTIALLY_FULFILLED',
+    ON_HOLD_SOURCING = 'ON_HOLD_SOURCING',
+    ON_HOLD_SCREENING = 'ON_HOLD_SCREENING',
+    LOST_SOURCING = 'LOST_SOURCING',
+    LOST_SCREENING = 'LOST_SCREENING',
+}
+
+/**
+ * Statuses a Talent Manager can pick on the lead page. The API saves On Hold and Lost as the On
+ * Hold or Lost status of the lead's stage.
+ */
+export enum EngagementLeadStatusUpdate {
+    NEW = 'SUBMITTED',
+    SOURCING = 'SOURCING',
+    SCREENING = 'SCREENING',
     FULFILLED = 'FULFILLED',
     PARTIALLY_FULFILLED = 'PARTIALLY_FULFILLED',
     ON_HOLD = 'ON_HOLD',
+    LOST = 'LOST',
 }
 
 export enum EngagementModel {
@@ -29,11 +46,14 @@ export enum ExperienceLevel {
 
 export enum EngagementLeadStatusGroup {
     NEW = 'NEW',
-    UNDER_REVIEW = 'UNDER_REVIEW',
+    SOURCING = 'SOURCING',
+    SCREENING = 'SCREENING',
     FULFILLED = 'FULFILLED',
-    LOST = 'LOST',
     PARTIALLY_FULFILLED = 'PARTIALLY_FULFILLED',
-    ON_HOLD = 'ON_HOLD',
+    ON_HOLD_SOURCING = 'ON_HOLD_SOURCING',
+    ON_HOLD_SCREENING = 'ON_HOLD_SCREENING',
+    LOST_SOURCING = 'LOST_SOURCING',
+    LOST_SCREENING = 'LOST_SCREENING',
 }
 
 export enum EngagementLeadType {

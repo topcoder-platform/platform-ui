@@ -61,11 +61,11 @@ function renderFilter(onFiltersChange: jest.Mock): void {
 }
 
 describe('EngagementLeadsFilter', () => {
-    it('shows new, under review and partially fulfilled leads by default', () => {
+    it('shows new, sourcing, screening and partially fulfilled leads by default', () => {
         renderFilter(jest.fn())
 
         expect(screen.getByTestId('engagement-leads-status-value').textContent)
-            .toBe('New,Under Review,Partially Fulfilled')
+            .toBe('New,Sourcing,Screening,Partially Fulfilled')
     })
 
     it('applies the selected status groups', () => {
@@ -77,7 +77,7 @@ describe('EngagementLeadsFilter', () => {
 
         expect(onFiltersChange)
             .toHaveBeenCalledWith(expect.objectContaining({
-                statusGroups: [EngagementLeadStatusGroup.FULFILLED],
+                statusGroups: [EngagementLeadStatusGroup.SCREENING],
             }))
     })
 
@@ -103,12 +103,13 @@ describe('EngagementLeadsFilter', () => {
             .toHaveBeenCalledWith(expect.objectContaining({
                 statusGroups: [
                     EngagementLeadStatusGroup.NEW,
-                    EngagementLeadStatusGroup.UNDER_REVIEW,
+                    EngagementLeadStatusGroup.SOURCING,
+                    EngagementLeadStatusGroup.SCREENING,
                     EngagementLeadStatusGroup.PARTIALLY_FULFILLED,
                 ],
             }))
         expect(screen.getByTestId('engagement-leads-status-value').textContent)
-            .toBe('New,Under Review,Partially Fulfilled')
+            .toBe('New,Sourcing,Screening,Partially Fulfilled')
     })
 
     describe('without Apply Filters', () => {

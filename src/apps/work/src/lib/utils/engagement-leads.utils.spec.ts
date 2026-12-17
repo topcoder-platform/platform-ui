@@ -1,10 +1,14 @@
-import { EngagementLeadStatus, EngagementLeadType } from '../models/EngagementLead.model'
+import {
+    EngagementLeadStatus,
+    EngagementLeadStatusUpdate,
+    EngagementLeadType,
+} from '../models/EngagementLead.model'
 
 import {
     canCreateEngagementFromLead,
     getEngagementLeadsTabPath,
     getLeadDisplayStatus,
-    getLeadStatusTransitions,
+    getLeadStatusUpdateValue,
     getLeadTypeFromQueryValue,
     getLeadTypeQueryValue,
 } from './engagement-leads.utils'
@@ -12,69 +16,48 @@ import {
 describe('getLeadDisplayStatus', () => {
     it.each([
         [EngagementLeadStatus.SUBMITTED, 'New'],
-        [EngagementLeadStatus.UNDER_REVIEW, 'Under Review'],
-        [EngagementLeadStatus.QUALIFIED, 'Under Review'],
-        [EngagementLeadStatus.CONVERTED, 'Under Review'],
+        [EngagementLeadStatus.SOURCING, 'Sourcing'],
+        [EngagementLeadStatus.QUALIFIED, 'Sourcing'],
+        [EngagementLeadStatus.CONVERTED, 'Sourcing'],
+        [EngagementLeadStatus.SCREENING, 'Screening'],
         [EngagementLeadStatus.FULFILLED, 'Fulfilled'],
-        [EngagementLeadStatus.REJECTED, 'Lost'],
         [EngagementLeadStatus.PARTIALLY_FULFILLED, 'Partially Fulfilled'],
-        [EngagementLeadStatus.ON_HOLD, 'On Hold'],
+        [EngagementLeadStatus.ON_HOLD_SOURCING, 'On Hold Sourcing'],
+        [EngagementLeadStatus.ON_HOLD_SCREENING, 'On Hold Screening'],
+        [EngagementLeadStatus.LOST_SOURCING, 'Lost Sourcing'],
+        [EngagementLeadStatus.LOST_SCREENING, 'Lost Screening'],
     ])('shows %s leads as %s', (status, displayStatus) => {
         expect(getLeadDisplayStatus(status))
             .toBe(displayStatus)
     })
 })
 
-describe('getLeadStatusTransitions', () => {
-    const PARTIAL_AND_ON_HOLD = [EngagementLeadStatus.PARTIALLY_FULFILLED, EngagementLeadStatus.ON_HOLD]
-
+describe('getLeadStatusUpdateValue', () => {
     it.each([
-        [EngagementLeadStatus.SUBMITTED, [
-            EngagementLeadStatus.UNDER_REVIEW,
-            EngagementLeadStatus.FULFILLED,
-            EngagementLeadStatus.REJECTED,
-            ...PARTIAL_AND_ON_HOLD,
-        ]],
-        [EngagementLeadStatus.REJECTED, [
-            EngagementLeadStatus.UNDER_REVIEW,
-            EngagementLeadStatus.FULFILLED,
-            ...PARTIAL_AND_ON_HOLD,
-        ]],
-        [EngagementLeadStatus.UNDER_REVIEW, [
-            EngagementLeadStatus.FULFILLED,
-            EngagementLeadStatus.REJECTED,
-            ...PARTIAL_AND_ON_HOLD,
-        ]],
-        [EngagementLeadStatus.CONVERTED, [
-            EngagementLeadStatus.FULFILLED,
-            EngagementLeadStatus.REJECTED,
-            ...PARTIAL_AND_ON_HOLD,
-        ]],
-        [EngagementLeadStatus.FULFILLED, [EngagementLeadStatus.UNDER_REVIEW, ...PARTIAL_AND_ON_HOLD]],
-        [EngagementLeadStatus.PARTIALLY_FULFILLED, [
-            EngagementLeadStatus.UNDER_REVIEW,
-            EngagementLeadStatus.FULFILLED,
-            EngagementLeadStatus.REJECTED,
-            EngagementLeadStatus.ON_HOLD,
-        ]],
-        [EngagementLeadStatus.ON_HOLD, [
-            EngagementLeadStatus.UNDER_REVIEW,
-            EngagementLeadStatus.FULFILLED,
-            EngagementLeadStatus.REJECTED,
-            EngagementLeadStatus.PARTIALLY_FULFILLED,
-        ]],
-    ])('lets a %s lead move to %p', (status, transitions) => {
-        expect(getLeadStatusTransitions(status))
-            .toEqual(transitions)
+        [EngagementLeadStatus.SUBMITTED, EngagementLeadStatusUpdate.NEW],
+        [EngagementLeadStatus.SOURCING, EngagementLeadStatusUpdate.SOURCING],
+        [EngagementLeadStatus.CONVERTED, EngagementLeadStatusUpdate.SOURCING],
+        [EngagementLeadStatus.SCREENING, EngagementLeadStatusUpdate.SCREENING],
+        [EngagementLeadStatus.FULFILLED, EngagementLeadStatusUpdate.FULFILLED],
+        [EngagementLeadStatus.PARTIALLY_FULFILLED, EngagementLeadStatusUpdate.PARTIALLY_FULFILLED],
+        [EngagementLeadStatus.ON_HOLD_SOURCING, EngagementLeadStatusUpdate.ON_HOLD],
+        [EngagementLeadStatus.ON_HOLD_SCREENING, EngagementLeadStatusUpdate.ON_HOLD],
+        [EngagementLeadStatus.LOST_SOURCING, EngagementLeadStatusUpdate.LOST],
+        [EngagementLeadStatus.LOST_SCREENING, EngagementLeadStatusUpdate.LOST],
+    ])('shows a %s lead as %s in the Status dropdown', (status, value) => {
+        expect(getLeadStatusUpdateValue(status))
+            .toBe(value)
     })
 })
 
 describe('canCreateEngagementFromLead', () => {
     it.each([
         [EngagementLeadStatus.SUBMITTED, true],
-        [EngagementLeadStatus.UNDER_REVIEW, true],
+        [EngagementLeadStatus.SOURCING, true],
+        [EngagementLeadStatus.SCREENING, true],
         [EngagementLeadStatus.FULFILLED, false],
-        [EngagementLeadStatus.REJECTED, false],
+        [EngagementLeadStatus.ON_HOLD_SCREENING, false],
+        [EngagementLeadStatus.LOST_SOURCING, false],
     ])('allows it for a %s lead: %s', (status, expected) => {
         expect(canCreateEngagementFromLead({ status }))
             .toBe(expected)
@@ -83,7 +66,7 @@ describe('canCreateEngagementFromLead', () => {
     it('does not allow a second engagement from the same lead', () => {
         expect(canCreateEngagementFromLead({
             convertedEngagementId: 'eng-1',
-            status: EngagementLeadStatus.UNDER_REVIEW,
+            status: EngagementLeadStatus.SOURCING,
         }))
             .toBe(false)
     })
