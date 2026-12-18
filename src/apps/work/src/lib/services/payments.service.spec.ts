@@ -1,12 +1,14 @@
 /* eslint-disable import/no-extraneous-dependencies, ordered-imports/ordered-imports */
 import {
     xhrGetAsync,
+    xhrPostAsync,
 } from '~/libs/core'
 
 import {
     fetchBillingAccountById,
 } from './billing-accounts.service'
 import {
+    createMemberPayment,
     findTimesheetPaymentConflicts,
     fetchAssignmentPaymentSplits,
     fetchAssignmentPayments,
@@ -234,5 +236,52 @@ describe('getPaymentReference', () => {
     it('returns undefined when neither id exists', () => {
         expect(getPaymentReference({}))
             .toBeUndefined()
+    })
+})
+
+describe('createMemberPayment', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        jest.mocked(xhrPostAsync)
+            .mockResolvedValue({ id: 'win-1' })
+    })
+
+    it('records the work period it pays in the payment attributes', async () => {
+        await createMemberPayment(
+            'asg-1',
+            '1001',
+            'johnsmith',
+            'Project - Engagement - Work Period Dec 1, 2026 - Dec 15, 2026',
+            '',
+            '20',
+            800,
+            40,
+            '80000',
+            ['e1'],
+            { end: '2026-12-15', start: '2026-12-01' },
+        )
+
+        expect(jest.mocked(xhrPostAsync).mock.calls[0][1])
+            .toMatchObject({
+                attributes: {
+                    assignmentId: 'asg-1',
+                    timesheetEntryIds: ['e1'],
+                    workPeriodEnd: '2026-12-15',
+                    workPeriodStart: '2026-12-01',
+                },
+                externalId: 'asg-1',
+            })
+    })
+
+    it('leaves the work period out when none is given', async () => {
+        await createMemberPayment('asg-1', '1001', 'johnsmith', 'Bonus', '', '20', 100, 5, '80000')
+
+        const attributes = (jest.mocked(xhrPostAsync).mock.calls[0][1] as { attributes: object }).attributes
+        expect(attributes)
+            .not
+            .toHaveProperty('workPeriodStart', expect.anything())
+        expect(attributes)
+            .not
+            .toHaveProperty('timesheetEntryIds', expect.anything())
     })
 })
