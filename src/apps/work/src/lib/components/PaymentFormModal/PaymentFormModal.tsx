@@ -52,6 +52,10 @@ export interface PaymentFormData {
     hoursWorked: number
     remarks?: string
     title: string
+    /** First day of the work period being paid, YYYY-MM-DD. */
+    workPeriodStart: string
+    /** Last day of the work period being paid, YYYY-MM-DD. */
+    workPeriodEnd: string
 }
 
 interface PaymentFormModalProps {
@@ -584,6 +588,8 @@ const PaymentFormModal: FC<PaymentFormModalProps> = (
             hoursWorked: parsedHoursWorked,
             remarks: remarks.trim() || undefined,
             title: paymentTitle.trim(),
+            workPeriodEnd: formatWorkDate(toDate),
+            workPeriodStart: formatWorkDate(fromDate),
         })
 
         resetState()

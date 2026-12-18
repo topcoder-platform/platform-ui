@@ -361,6 +361,9 @@ describe('PaymentFormModal', () => {
                 amount: 821.2,
                 entryIds: ['e1', 'e2'],
                 hoursWorked: 40,
+                // The picked period, so the Paid Work Periods list can show it.
+                workPeriodEnd: '2026-09-05',
+                workPeriodStart: '2026-09-01',
             })))
         expect(nativeConfirm)
             .not.toHaveBeenCalled()

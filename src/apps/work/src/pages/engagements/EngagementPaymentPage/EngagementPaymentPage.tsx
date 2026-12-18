@@ -1030,6 +1030,7 @@ export const EngagementPaymentPage: FC = () => {
                 data.hoursWorked,
                 billingAccountId,
                 data.entryIds,
+                { end: data.workPeriodEnd, start: data.workPeriodStart },
             )
             showSuccessToast('Payment created successfully')
 

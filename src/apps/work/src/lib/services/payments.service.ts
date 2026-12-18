@@ -38,6 +38,9 @@ interface MemberPaymentPayload {
          * to the entries here, and from each entry back to the payment via its stored reference.
          */
         timesheetEntryIds?: string[]
+        /** First and last day of the work period the payment is for, YYYY-MM-DD. */
+        workPeriodEnd?: string
+        workPeriodStart?: string
     }
     category: string
     description: string
@@ -257,7 +260,8 @@ export async function createMemberPayment(
     amount: number | string,
     hoursWorked: number | string,
     billingAccountId: number | string,
-    timesheetEntryIds: string[] = [],
+    timesheetEntryIds?: string[],
+    workPeriod?: { end: string, start: string },
 ): Promise<AssignmentPayment> {
     const numericAmount = Number(amount)
     const numericHoursWorked = Number(hoursWorked)
@@ -268,7 +272,10 @@ export async function createMemberPayment(
             assignmentId,
             memberHandle,
             remarks: remarks.trim(),
-            timesheetEntryIds: timesheetEntryIds.length ? timesheetEntryIds : undefined,
+            timesheetEntryIds: timesheetEntryIds?.length ? timesheetEntryIds : undefined,
+            // Kept apart from the title, so the Paid Work Periods list can show and filter on it.
+            workPeriodEnd: workPeriod?.end,
+            workPeriodStart: workPeriod?.start,
         },
         category: 'ENGAGEMENT_PAYMENT',
         description: title.trim(),
