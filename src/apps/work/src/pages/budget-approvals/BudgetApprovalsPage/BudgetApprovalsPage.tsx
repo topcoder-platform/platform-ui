@@ -16,19 +16,24 @@ import {
     CHALLENGE_STATUS,
     PAGE_SIZE,
     PROJECT_ROLES,
+    PROJECT_STATUS,
 } from '../../../lib/constants'
 import { WorkAppContext } from '../../../lib/contexts'
-import { Pagination } from '../../../lib/components'
+import {
+    Pagination,
+    ProjectSearchSelect,
+} from '../../../lib/components'
 import {
     useFetchChallenges,
     UseFetchChallengesParams,
     UseFetchChallengesResult,
     useFetchProjects,
+    useFetchProjectsByIds,
+    UseFetchProjectsByIdsResult,
     UseFetchProjectsResult,
 } from '../../../lib/hooks'
 import {
     Challenge,
-    Project,
     WorkAppContextModel,
 } from '../../../lib/models'
 
@@ -62,10 +67,10 @@ function buildChallengePath(challenge: Challenge, projectId: string): string {
 }
 
 function getProjectName(
-    projectMap: Map<string, Project>,
+    projectNames: Map<string, string>,
     projectId: string,
 ): string {
-    return projectMap.get(projectId)?.name || projectId || 'Unknown project'
+    return projectNames.get(projectId) || projectId || 'Unknown project'
 }
 
 // eslint-disable-next-line complexity
@@ -82,33 +87,25 @@ export const BudgetApprovalsPage: FC = () => {
 
     const userId = loginUserInfo?.userId
 
+    /**
+     * Non-admins are scoped to their Full Access projects, which needs their whole
+     * (member-only) project list with members. Admins can see every project, so they
+     * search projects on demand instead of loading them all.
+     */
     const projectsResult: UseFetchProjectsResult = useFetchProjects({
-        memberOnly: !isAdmin,
+        enabled: !isAdmin,
+        includeMembers: true,
+        memberOnly: true,
     })
-
-    const projectMap = useMemo(() => {
-        const map = new Map<string, Project>()
-
-        projectsResult.projects.forEach(project => {
-            const projectId = String(project.id || '')
-            if (!projectId) {
-                return
-            }
-
-            map.set(projectId, project)
-        })
-
-        return map
-    }, [projectsResult.projects])
 
     /**
      * For non-admins, restrict project options to projects where the user has
-     * Full Access project membership. Admins see all projects.
+     * Full Access project membership.
      */
     const accessibleProjects = useMemo(
         () => {
             if (isAdmin) {
-                return projectsResult.projects
+                return []
             }
 
             return projectsResult.projects.filter(project => {
@@ -156,6 +153,38 @@ export const BudgetApprovalsPage: FC = () => {
 
     const challengesResult: UseFetchChallengesResult = useFetchChallenges(challengeFetchParams)
 
+    const memberProjectNames = useMemo(() => {
+        const names = new Map<string, string>()
+
+        projectsResult.projects.forEach(project => {
+            const projectId = String(project.id || '')
+            if (projectId && project.name) {
+                names.set(projectId, project.name)
+            }
+        })
+
+        return names
+    }, [projectsResult.projects])
+
+    // Look up names only for projects shown in the table that aren't already known.
+    const unknownProjectIds = useMemo(
+        () => challengesResult.challenges
+            .map(getProjectId)
+            .filter(projectId => !!projectId && !memberProjectNames.has(projectId)),
+        [challengesResult.challenges, memberProjectNames],
+    )
+    const displayedProjectsResult: UseFetchProjectsByIdsResult = useFetchProjectsByIds(unknownProjectIds)
+
+    const projectNames = useMemo(() => {
+        const names = new Map(memberProjectNames)
+
+        displayedProjectsResult.projects.forEach(project => {
+            names.set(String(project.id), project.name)
+        })
+
+        return names
+    }, [displayedProjectsResult.projects, memberProjectNames])
+
     const projectOptions = useMemo<ProjectOption[]>(
         () => accessibleProjects
             .filter(project => !!project.id)
@@ -176,9 +205,13 @@ export const BudgetApprovalsPage: FC = () => {
         setPage(1)
     }
 
-    function handleProjectSelect(option: SingleValue<ProjectOption>): void {
-        setSelectedProjectId(option?.value ?? '')
+    function handleProjectIdChange(projectId: string | undefined): void {
+        setSelectedProjectId(projectId ?? '')
         setPage(1)
+    }
+
+    function handleProjectSelect(option: SingleValue<ProjectOption>): void {
+        handleProjectIdChange(option?.value)
     }
 
     function handlePageChange(newPage: number): void {
@@ -206,17 +239,29 @@ export const BudgetApprovalsPage: FC = () => {
             <div className={styles.searchRow}>
                 <div className={styles.searchField}>
                     <label htmlFor='budget-approvals-project-select'>Project</label>
-                    <Select
-                        inputId='budget-approvals-project-select'
-                        className='react-select-container'
-                        classNamePrefix='select'
-                        isClearable
-                        isLoading={projectsResult.isLoading}
-                        onChange={handleProjectSelect}
-                        options={projectOptions}
-                        placeholder='Search project name'
-                        value={selectedProjectOption}
-                    />
+                    {isAdmin
+                        ? (
+                            <ProjectSearchSelect
+                                inputId='budget-approvals-project-select'
+                                onChange={handleProjectIdChange}
+                                placeholder='Search project name'
+                                status={PROJECT_STATUS.ACTIVE}
+                                value={selectedProjectId || undefined}
+                            />
+                        )
+                        : (
+                            <Select
+                                inputId='budget-approvals-project-select'
+                                className='react-select-container'
+                                classNamePrefix='select'
+                                isClearable
+                                isLoading={projectsResult.isLoading}
+                                onChange={handleProjectSelect}
+                                options={projectOptions}
+                                placeholder='Search project name'
+                                value={selectedProjectOption}
+                            />
+                        )}
                 </div>
                 <div className={styles.searchField}>
                     <label htmlFor='budget-approvals-challenge-search'>Challenge name</label>
@@ -260,7 +305,7 @@ export const BudgetApprovalsPage: FC = () => {
                         )
                         : challengesResult.challenges.map(challenge => {
                             const projectId = getProjectId(challenge)
-                            const projectName = getProjectName(projectMap, projectId)
+                            const projectName = getProjectName(projectNames, projectId)
                             const challengePath = buildChallengePath(challenge, projectId)
 
                             return (

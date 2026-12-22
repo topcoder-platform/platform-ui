@@ -58,6 +58,22 @@ export type ProjectSummary = Pick<Project,
 >
 
 interface FetchProjectsParams {
+    /**
+     * Requests the `members` relation. Only callers that inspect project
+     * membership should set this, because it makes every page much slower.
+     */
+    includeMembers?: boolean
+    memberOnly?: boolean
+}
+
+export interface SearchProjectsParams {
+    keyword?: string
+    memberOnly?: boolean
+    perPage?: number
+    status?: ProjectStatusValue
+}
+
+export interface FetchProjectsByIdsParams {
     memberOnly?: boolean
 }
 
@@ -104,6 +120,9 @@ interface ProjectBillingAccountsResponseItem {
 const PROJECT_TYPES_API_URL = `${PROJECTS_API_URL}/metadata/projectTypes`
 const PROJECT_METADATA_API_URL = `${PROJECTS_API_URL}/metadata`
 const PROJECTS_PER_PAGE = 100
+// Pages 2..N of a full project listing are requested this many at a time.
+const PROJECTS_PAGE_FETCH_CONCURRENCY = 4
+const PROJECTS_SEARCH_PAGE_SIZE = 20
 const PROJECTS_LIST_FIELDS: string[] = [
     'members',
     'invites',
@@ -557,20 +576,65 @@ function normalizeProjectSummary(project: ProjectSummary): ProjectSummary {
     }
 }
 
-function buildProjectsUrl(page: number, memberOnly: boolean): string {
+function buildProjectsUrl(page: number, memberOnly: boolean, includeMembers: boolean): string {
     const query = new URLSearchParams({
-        fields: 'members',
         page: String(page),
         perPage: String(PROJECTS_PER_PAGE),
         sort: 'lastActivityAt desc',
         status: PROJECT_STATUS.ACTIVE,
     })
 
+    if (includeMembers) {
+        query.set('fields', 'members')
+    }
+
     if (memberOnly) {
         query.set('memberOnly', 'true')
     }
 
     return `${PROJECTS_API_URL}?${query.toString()}`
+}
+
+/**
+ * Runs `task` for every item with at most `concurrency` tasks in flight and
+ * returns the results in input order.
+ */
+async function mapWithConcurrency<T, R>(
+    items: T[],
+    concurrency: number,
+    task: (item: T) => Promise<R>,
+): Promise<R[]> {
+    const results: R[] = new Array(items.length)
+    let nextIndex = 0
+
+    async function worker(): Promise<void> {
+        while (nextIndex < items.length) {
+            const index = nextIndex
+            nextIndex += 1
+            // eslint-disable-next-line no-await-in-loop
+            results[index] = await task(items[index])
+        }
+    }
+
+    await Promise.all(
+        Array.from({ length: Math.min(concurrency, items.length) }, () => worker()),
+    )
+
+    return results
+}
+
+function toUniqueProjectSummaries(projects: ProjectSummary[]): ProjectSummary[] {
+    const uniqueProjects = new Map<string, ProjectSummary>()
+
+    projects.forEach(project => {
+        if (project?.id === undefined || project?.id === null || !project?.name) {
+            return
+        }
+
+        uniqueProjects.set(String(project.id), normalizeProjectSummary(project))
+    })
+
+    return Array.from(uniqueProjects.values())
 }
 
 function appendArrayFilter(
@@ -678,40 +742,139 @@ function hasAuthorizationMetadataError(error: unknown): boolean {
 }
 
 /**
- * Fetch all available projects that can be used in the challenges filter.
+ * Fetch every active project visible to the caller.
+ *
+ * Only use this when the complete list is genuinely needed (for example to
+ * scope a query to all of a member's projects). For pickers use
+ * `searchProjects`, and for labels use `fetchProjectsByIds`.
+ *
+ * Page 1 reveals the page count; the remaining pages are then fetched in
+ * parallel with a small concurrency limit.
  */
 export async function fetchProjects(
     {
+        includeMembers = false,
         memberOnly = false,
     }: FetchProjectsParams = {},
 ): Promise<ProjectSummary[]> {
     try {
-        let page = 1
-        let totalPages = 1
-        const projects: ProjectSummary[] = []
+        const firstPage = await xhrGetPaginatedAsync<ProjectSummary[]>(
+            buildProjectsUrl(1, memberOnly, includeMembers),
+        )
+        const totalPages = Math.max(firstPage.totalPages || 1, 1)
+        const remainingPages = Array.from({ length: totalPages - 1 }, (_, index) => index + 2)
+        const remainingResponses = await mapWithConcurrency(
+            remainingPages,
+            PROJECTS_PAGE_FETCH_CONCURRENCY,
+            page => xhrGetPaginatedAsync<ProjectSummary[]>(
+                buildProjectsUrl(page, memberOnly, includeMembers),
+            ),
+        )
 
-        do {
-            // eslint-disable-next-line no-await-in-loop
-            const response = await xhrGetPaginatedAsync<ProjectSummary[]>(
-                buildProjectsUrl(page, memberOnly),
-            )
+        return toUniqueProjectSummaries([
+            ...(firstPage.data || []),
+            ...remainingResponses.flatMap(response => response.data || []),
+        ])
+    } catch (error) {
+        throw normalizeError(error, 'Failed to fetch projects')
+    }
+}
 
-            projects.push(...(response.data || []))
-            totalPages = Math.max(response.totalPages || 1, 1)
-            page += 1
-        } while (page <= totalPages)
+/**
+ * Search projects visible to the caller by keyword, for typeahead pickers.
+ *
+ * Returns one small page sorted by most recent activity and never requests
+ * relation fields. An empty keyword returns the most recently active projects.
+ * The API matches the keyword against project name and description only.
+ */
+export async function searchProjects(
+    {
+        keyword,
+        memberOnly = false,
+        perPage = PROJECTS_SEARCH_PAGE_SIZE,
+        status,
+    }: SearchProjectsParams = {},
+): Promise<ProjectSummary[]> {
+    const query = new URLSearchParams({
+        page: '1',
+        perPage: String(perPage),
+        sort: 'lastActivityAt desc',
+    })
 
-        const uniqueProjects = new Map<string, ProjectSummary>()
+    if (keyword?.trim()) {
+        query.set('keyword', keyword.trim())
+    }
 
-        projects.forEach(project => {
-            if (project?.id === undefined || project?.id === null || !project?.name) {
-                return
-            }
+    if (status) {
+        query.set('status', status)
+    }
 
-            uniqueProjects.set(String(project.id), normalizeProjectSummary(project))
-        })
+    if (memberOnly) {
+        query.set('memberOnly', 'true')
+    }
 
-        return Array.from(uniqueProjects.values())
+    try {
+        const response = await xhrGetPaginatedAsync<ProjectSummary[]>(
+            `${PROJECTS_API_URL}?${query.toString()}`,
+        )
+
+        return toUniqueProjectSummaries(response.data || [])
+    } catch (error) {
+        throw normalizeError(error, 'Failed to search projects')
+    }
+}
+
+/**
+ * Fetch the projects with the given ids that are visible to the caller.
+ *
+ * Used to resolve project names for ids that are already known (a selected
+ * filter value, the rows of a table) without loading every project. Ids the
+ * caller cannot see, or that do not exist, are simply absent from the result.
+ */
+export async function fetchProjectsByIds(
+    projectIds: Array<number | string>,
+    {
+        memberOnly = false,
+    }: FetchProjectsByIdsParams = {},
+): Promise<ProjectSummary[]> {
+    const uniqueIds = Array.from(new Set(
+        projectIds
+            .map(projectId => String(projectId ?? '')
+                .trim())
+            .filter(projectId => /^\d+$/.test(projectId)),
+    ))
+
+    if (!uniqueIds.length) {
+        return []
+    }
+
+    const idChunks: string[][] = []
+    for (let index = 0; index < uniqueIds.length; index += PROJECTS_PER_PAGE) {
+        idChunks.push(uniqueIds.slice(index, index + PROJECTS_PER_PAGE))
+    }
+
+    try {
+        const responses = await mapWithConcurrency(
+            idChunks,
+            PROJECTS_PAGE_FETCH_CONCURRENCY,
+            idChunk => {
+                const query = new URLSearchParams({
+                    id: idChunk.join(','),
+                    page: '1',
+                    perPage: String(idChunk.length),
+                })
+
+                if (memberOnly) {
+                    query.set('memberOnly', 'true')
+                }
+
+                return xhrGetPaginatedAsync<ProjectSummary[]>(
+                    `${PROJECTS_API_URL}?${query.toString()}`,
+                )
+            },
+        )
+
+        return toUniqueProjectSummaries(responses.flatMap(response => response.data || []))
     } catch (error) {
         throw normalizeError(error, 'Failed to fetch projects')
     }
