@@ -40,12 +40,12 @@ jest.mock('../../../lib/services/resources.service', () => ({
     fetchResourceRoles: jest.fn(),
     fetchResources: jest.fn(),
 }))
-jest.mock('~/apps/admin/src/lib', () => ({
+jest.mock('~/apps/admin/src/lib/components/common/TableLoading', () => ({
     TableLoading: () => <div>Loading</div>,
 }), {
     virtual: true,
 })
-jest.mock('~/apps/review/src/lib', () => ({
+jest.mock('~/apps/review/src/lib/components/PageWrapper', () => ({
     PageWrapper: (
         props: PropsWithChildren<{ pageTitle?: string; rightHeader?: ReactNode; titleAction?: ReactNode }>,
     ) => (

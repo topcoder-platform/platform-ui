@@ -59,7 +59,7 @@ jest.mock('react-select', () => {
 
     return MockSelect
 })
-jest.mock('~/apps/review/src/lib', () => ({
+jest.mock('~/apps/review/src/lib/components/PageWrapper', () => ({
     PageWrapper: (
         props: PropsWithChildren<{ pageTitle?: string; rightHeader?: ReactNode }>,
     ): JSX.Element => (

@@ -121,6 +121,41 @@ function configureDevServer(devServerConfig) {
 }
 
 /**
+ * Splits production JS into a runtime chunk, npm vendor chunks and the app chunk.
+ *
+ * The runtime holds the chunk-hash map, so keeping it separate lets the vendor
+ * and app chunks stay cached across deploys that only change lazily loaded code.
+ * HtmlWebpackPlugin injects every initial chunk into index.html, and deploy/site.py
+ * uploads all of static/ and promotes index.html, so nothing depends on main.js alone.
+ * Only JavaScript modules are moved into vendor chunks so the extracted CSS keeps
+ * its current order in main.css.
+ *
+ * @param {object} webpackConfig - CRA webpack config passed through CRACO.
+ * @returns {object} Optimization config; unchanged outside production builds.
+ */
+function configureOptimization(webpackConfig) {
+    if (webpackConfig.mode !== 'production') {
+        return webpackConfig.optimization;
+    }
+
+    return {
+        ...webpackConfig.optimization,
+        runtimeChunk: 'single',
+        splitChunks: {
+            chunks: 'all',
+            cacheGroups: {
+                defaultVendors: {
+                    test: /[\\/]node_modules[\\/]/,
+                    type: /^javascript\//,
+                    priority: -10,
+                    reuseExistingChunk: true,
+                },
+            },
+        },
+    };
+}
+
+/**
  * Preserves CRA's webpack config while polling watch mode and ignoring node_modules.
  *
  * @param {object} webpackConfig - CRA webpack config passed through CRACO.
@@ -130,6 +165,7 @@ function configureDevServer(devServerConfig) {
 function configureWebpack(webpackConfig) {
     return {
         ...webpackConfig,
+        optimization: configureOptimization(webpackConfig),
         watchOptions: {
             ...webpackConfig.watchOptions,
             ignored: withNodeModulesWatchIgnore(webpackConfig.watchOptions?.ignored),

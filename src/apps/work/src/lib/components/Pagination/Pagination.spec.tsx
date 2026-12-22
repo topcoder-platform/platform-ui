@@ -10,7 +10,7 @@ import { Pagination } from './Pagination'
 jest.mock('../../constants', () => ({
     PAGINATION_PER_PAGE_OPTIONS: [5, 10, 20, 25, 50],
 }))
-jest.mock('~/apps/admin/src/lib', () => ({
+jest.mock('~/apps/admin/src/lib/components/common/Pagination', () => ({
     Pagination: (props: { page: number; totalPages: number }) => (
         <div data-testid='base-pagination'>
             {props.page}

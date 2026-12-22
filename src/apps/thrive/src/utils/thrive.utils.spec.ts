@@ -16,6 +16,10 @@ import {
     parseThriveFilters,
 } from './thrive.utils'
 
+jest.mock('~/libs/cms/cms.client', () => ({
+    PAYLOAD_ASSET_ORIGIN: undefined,
+}), { virtual: true })
+
 jest.mock('~/libs/cms', () => ({
     getCmsResourceAssetUrl: jest.fn(),
     getSafeCmsLink: (value?: string) => {

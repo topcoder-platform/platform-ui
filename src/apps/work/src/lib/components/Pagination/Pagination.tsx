@@ -1,6 +1,6 @@
 import { ChangeEvent, FC } from 'react'
 
-import { Pagination as BasePagination } from '~/apps/admin/src/lib'
+import { Pagination as BasePagination } from '~/apps/admin/src/lib/components/common/Pagination'
 
 import {
     PAGINATION_PER_PAGE_OPTIONS,

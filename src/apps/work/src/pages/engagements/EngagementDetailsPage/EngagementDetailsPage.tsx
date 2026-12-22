@@ -7,7 +7,7 @@ import {
 } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import { PageWrapper } from '~/apps/review/src/lib'
+import { PageWrapper } from '~/apps/review/src/lib/components/PageWrapper'
 import { Button, IconOutline } from '~/libs/ui'
 
 import { ENGAGEMENTS_APP_URL } from '../../../lib/constants'

@@ -10,8 +10,8 @@ import {
 import { Link } from 'react-router-dom'
 import { toast } from 'react-toastify'
 
-import { TableLoading } from '~/apps/admin/src/lib'
-import { PageWrapper } from '~/apps/review/src/lib'
+import { TableLoading } from '~/apps/admin/src/lib/components/common/TableLoading'
+import { PageWrapper } from '~/apps/review/src/lib/components/PageWrapper'
 import { Button } from '~/libs/ui'
 
 import {

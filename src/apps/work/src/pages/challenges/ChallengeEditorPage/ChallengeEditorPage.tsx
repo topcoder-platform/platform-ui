@@ -14,7 +14,7 @@ import {
 } from 'react-router-dom'
 import classNames from 'classnames'
 
-import { PageWrapper } from '~/apps/review/src/lib'
+import { PageWrapper } from '~/apps/review/src/lib/components/PageWrapper'
 import { EnvironmentConfig } from '~/config'
 import {
     Button,

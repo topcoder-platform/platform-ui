@@ -1,4 +1,4 @@
-import { PAYLOAD_ASSET_ORIGIN } from '~/libs/cms'
+import { PAYLOAD_ASSET_ORIGIN } from '~/libs/cms/cms.client'
 
 import { ThriveTrack } from '../models'
 

@@ -5,7 +5,7 @@ import {
 } from 'react'
 import { useParams } from 'react-router-dom'
 
-import { PageWrapper } from '~/apps/review/src/lib'
+import { PageWrapper } from '~/apps/review/src/lib/components/PageWrapper'
 
 import { WorkAppContext } from '../../contexts'
 import { useFetchProject } from '../../hooks'

@@ -46,15 +46,20 @@ import {
     usersRouteId,
 } from './config/routes.config'
 import { WORK_MANAGER_ALLOWED_ROLES } from './config/access.config'
-import {
-    ErrorMessage,
-    ProjectRouteAccessGuard,
-} from './lib/components'
-import { WorkAppContext } from './lib/contexts'
+import { ErrorMessage } from './lib/components/ErrorMessage/ErrorMessage'
+import { WorkAppContext } from './lib/contexts/WorkAppContext'
 import { WorkAppContextModel } from './lib/models'
-import { canViewAllEngagements } from './lib/utils'
+import { canViewAllEngagements } from './lib/utils/permissions.utils'
+
+// The ./lib imports above are leaf modules, not the lib barrels. This file is
+// loaded eagerly by the platform router, so a barrel import here would pull the
+// whole work app (and its review/admin/editor dependencies) into the main bundle.
 
 const WorkApp: LazyLoadedComponent = lazyLoad(() => import('./WorkApp'))
+const ProjectRouteAccessGuard: LazyLoadedComponent = lazyLoad(
+    () => import('./lib/components/ProjectRouteAccessGuard/ProjectRouteAccessGuard'),
+    'ProjectRouteAccessGuard',
+)
 const SalesPage: LazyLoadedComponent = lazyLoad(() => import('~/apps/sales/src/SalesReportsPage'))
 
 const ChallengesListPage: LazyLoadedComponent = lazyLoad(

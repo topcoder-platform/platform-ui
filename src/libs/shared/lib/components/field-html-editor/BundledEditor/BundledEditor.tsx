@@ -1,26 +1,29 @@
 /**
  * Bundled Editor.
+ *
+ * Renders the self-hosted TinyMCE editor. TinyMCE and its skins are loaded in a
+ * separate chunk the first time an editor renders, so pages that never show
+ * an editor do not download them.
  */
-import { FC } from 'react'
+import { FC, lazy, LazyExoticComponent, Suspense } from 'react'
 import classNames from 'classnames'
-import 'tinymce/tinymce'
-import 'tinymce/models/dom/model.min.js'
-import 'tinymce/themes/silver/theme.min.js'
-import 'tinymce/icons/default/icons.min.js'
-import 'tinymce/skins/ui/oxide/skin'
-import 'tinymce/skins/content/default/content'
-import 'tinymce/skins/ui/oxide/content'
-import 'tinymce/plugins/table/plugin.min.js'
-import 'tinymce/plugins/link/plugin.min.js'
-
-import { Editor } from '@tinymce/tinymce-react'
 
 import styles from './BundledEditor.module.scss'
 
+const TinyMceEditor: LazyExoticComponent<FC<any>> = lazy(() => import('./TinyMceEditor'))
+
 export const BundledEditor: FC<any> = (props: any) => (
-    <div className={classNames(styles.container, props.className)}>
-        <Editor {...props} />
-    </div>
+    <Suspense
+        fallback={(
+            // Reserve the editor height while the TinyMCE chunk loads.
+            <div
+                className={classNames(styles.container, props.className)}
+                style={{ minHeight: props.init?.height }}
+            />
+        )}
+    >
+        <TinyMceEditor {...props} />
+    </Suspense>
 )
 
 export default BundledEditor

@@ -5,7 +5,7 @@ import { FC, PropsWithChildren, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import classNames from 'classnames'
 
-import { PageHeader } from '~/apps/admin/src/lib'
+import { PageHeader } from '~/apps/admin/src/lib/components/common/PageHeader'
 import { PageTitle } from '~/libs/ui'
 
 import { BreadCrumbData } from '../../models'
