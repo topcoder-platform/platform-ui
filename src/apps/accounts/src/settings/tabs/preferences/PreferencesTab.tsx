@@ -2,22 +2,36 @@
 import { FC } from 'react'
 
 import { Button } from '~/libs/ui'
-import { EnvironmentConfig } from '~/config'
+import { AppSubdomain, EnvironmentConfig } from '~/config'
 
 import { ForumIcon, SettingSection } from '../../../lib'
 
 import MarketingPreferences from './MarketingPreferences'
 import styles from './PreferencesTab.module.scss'
 
-/** Renders member email choices and the existing forum preferences link; has no inputs and handles no API errors directly. */
+/**
+ * Resolves where the "Go To Forum" button sends the member.
+ * Production keeps the established Vanilla preferences page on discussions.topcoder.com;
+ * every other environment uses the platform-ui Forums app on its `forums` subdomain,
+ * because the dev Vanilla instance is no longer the member-facing forum.
+ *
+ * @param env environment name, defaults to `EnvironmentConfig.ENV`.
+ * @param tcDomain Topcoder domain, defaults to `EnvironmentConfig.TC_DOMAIN`.
+ * @returns absolute forum URL for the environment.
+ */
+export function getForumPreferencesUrl(
+    env: string = EnvironmentConfig.ENV,
+    tcDomain: string = EnvironmentConfig.TC_DOMAIN,
+): string {
+    return env === 'prod'
+        ? `https://discussions.${tcDomain}/profile/preferences`
+        : `https://${AppSubdomain.forums}.${tcDomain}`
+}
+
+/** Renders member email choices and the forum link; has no inputs and handles no API errors directly. */
 const PreferencesTab: FC<any> = () => {
     function handleGoToForumPreferences(): void {
-        window.open(
-            `https://${
-                EnvironmentConfig.ENV === 'prod' ? 'discussions' : 'vanilla'
-            }.${EnvironmentConfig.TC_DOMAIN}/profile/preferences`,
-            '_blank',
-        )
+        window.open(getForumPreferencesUrl(), '_blank')
     }
 
     return (

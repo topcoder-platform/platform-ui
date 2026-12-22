@@ -7,7 +7,9 @@ with `PUT`; an empty selection opts out of every active marketing category. The 
 derives member identity from authentication, so the browser never supplies a target
 member ID. Loading and save failures preserve the member's choices and offer retry.
 Existing delivery suppression is shown and is not cleared by a subscription change.
-The separate forum settings link and account/security email behavior remain available.
+The "Go To Forum" button (`getForumPreferencesUrl()`) opens the platform Forums app
+on the `forums` subdomain outside production, and the discussions.topcoder.com
+preferences page in production. Account/security email behavior remains available.
 
 `getMarketingPreferences()` returns the authenticated member's categories and
 suppression flag. `saveMarketingPreferences(subscriptionTypeIds)` stores selected
