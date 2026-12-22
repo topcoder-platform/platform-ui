@@ -1,4 +1,4 @@
-import React, { FocusEvent, SVGProps } from 'react'
+import React, { FocusEvent, lazy, LazyExoticComponent, Suspense, SVGProps } from 'react'
 import cn from 'classnames'
 
 import { textFormatMoneyLocaleString } from '~/libs/shared/lib/utils'
@@ -19,6 +19,32 @@ interface FormCardSetProps extends FormInputModel {
     readonly onChange: (event: FocusEvent<HTMLInputElement>) => void
 }
 
+type HeroIcon = React.FC<SVGProps<SVGSVGElement>>
+
+const EmptyIcon: HeroIcon = () => <></>
+const cardRowIcons: Map<string, LazyExoticComponent<HeroIcon>> = new Map()
+
+/**
+ * Card rows name their outline icon at runtime (eg. `check-circle`).
+ * Indexing the `IconOutline` namespace with a runtime key would mark every
+ * heroicon as used and keep all of them in the main bundle, so the named icon
+ * is loaded on demand from a single lazily loaded chunk of outline icons.
+ */
+function getCardRowIcon(baseName: string): LazyExoticComponent<HeroIcon> {
+    let icon: LazyExoticComponent<HeroIcon> | undefined = cardRowIcons.get(baseName)
+    if (!icon) {
+        icon = lazy(() => import(
+            /* webpackChunkName: "heroicons-outline", webpackMode: "lazy-once" */
+            `@heroicons/react/outline/esm/${baseName}Icon.js`
+        )
+            .then((module: { default?: HeroIcon }) => ({ default: module.default ?? EmptyIcon }))
+            .catch(() => ({ default: EmptyIcon })))
+        cardRowIcons.set(baseName, icon)
+    }
+
+    return icon
+}
+
 const FormCardSet: React.FC<FormCardSetProps> = (props: FormCardSetProps) => {
 
     const isMobile: boolean = useCheckIsMobile()
@@ -28,12 +54,16 @@ const FormCardSet: React.FC<FormCardSetProps> = (props: FormCardSetProps) => {
             return <></>
         }
 
-        const iconName: string = `${icon.split('-')
+        const iconBaseName: string = icon.split('-')
             .map((chunk: string) => chunk.charAt(0)
                 .toUpperCase() + chunk.slice(1))
-            .join('')}Icon`
-        const IconComponent: React.FC<SVGProps<SVGSVGElement>> = IconOutline[iconName as keyof typeof IconOutline]
-        return <IconComponent className={styles['card-row-icon']} />
+            .join('')
+        const IconComponent: LazyExoticComponent<HeroIcon> = getCardRowIcon(iconBaseName)
+        return (
+            <Suspense fallback={<></>}>
+                <IconComponent className={styles['card-row-icon']} />
+            </Suspense>
+        )
     }
 
     const getButton: (card: FormCard, selected: boolean) => JSX.Element = (card, selected) => (
