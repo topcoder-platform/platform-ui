@@ -1,1 +1,1 @@
-export { default as FieldMarkdownEditor } from './FieldMarkdownEditor'
+export { default as FieldMarkdownEditor } from './LazyFieldMarkdownEditor'

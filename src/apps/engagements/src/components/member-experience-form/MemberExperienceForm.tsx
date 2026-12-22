@@ -2,7 +2,7 @@ import { FC, useCallback, useEffect, useState } from 'react'
 import { Controller, type ControllerRenderProps, useForm } from 'react-hook-form'
 
 import { Button, LoadingSpinner } from '~/libs/ui'
-import { FieldMarkdownEditor } from '~/apps/review/src/lib/components/FieldMarkdownEditor/FieldMarkdownEditor'
+import { FieldMarkdownEditor } from '~/apps/review/src/lib/components/FieldMarkdownEditor'
 import type { ReviewAttachmentUploadOptions } from '~/apps/review/src/lib/services'
 import { yupResolver } from '@hookform/resolvers/yup'
 
