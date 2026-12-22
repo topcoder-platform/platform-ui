@@ -8,7 +8,10 @@ import {
     fetchProjectById,
     fetchProjectBillingAccount,
     fetchProjectBillingAccounts,
+    fetchProjects,
+    fetchProjectsByIds,
     fetchProjectsList,
+    searchProjects,
 } from './projects.service'
 
 jest.mock('~/config', () => ({
@@ -389,5 +392,155 @@ describe('fetchProjectById', () => {
             }))
         expect(mockedGetAsync)
             .toHaveBeenCalledWith('https://example.com/projects/200')
+    })
+})
+
+function getRequestedUrls(mock: jest.Mock): URL[] {
+    return mock.mock.calls.map(call => new URL(call[0] as string))
+}
+
+describe('fetchProjects', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('fetches the remaining pages in parallel after page 1, with at most 4 in flight', async () => {
+        const mockedGetPaginatedAsync = xhrGetPaginatedAsync as jest.Mock
+        let inFlight = 0
+        let maxInFlight = 0
+
+        mockedGetPaginatedAsync.mockImplementation(async (url: string) => {
+            const page = Number(new URL(url).searchParams.get('page'))
+
+            inFlight += 1
+            maxInFlight = Math.max(maxInFlight, inFlight)
+            await new Promise(resolve => {
+                setTimeout(resolve, 5)
+            })
+            inFlight -= 1
+
+            return {
+                data: [{ id: page, name: `Project ${page}` }],
+                page,
+                perPage: 100,
+                total: 11,
+                totalPages: 11,
+            }
+        })
+
+        const projects = await fetchProjects({ memberOnly: true })
+        const urls = getRequestedUrls(mockedGetPaginatedAsync)
+
+        expect(urls.map(url => url.searchParams.get('page')))
+            .toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'])
+        expect(maxInFlight)
+            .toBe(4)
+        expect(projects.map(project => project.id))
+            .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+        urls.forEach(url => {
+            expect(url.searchParams.get('fields'))
+                .toBeNull()
+            expect(url.searchParams.get('memberOnly'))
+                .toBe('true')
+            expect(url.searchParams.get('status'))
+                .toBe('active')
+        })
+    })
+
+    it('requests members only when asked to', async () => {
+        const mockedGetPaginatedAsync = xhrGetPaginatedAsync as jest.Mock
+
+        mockedGetPaginatedAsync.mockResolvedValue({
+            data: [{ id: 1, members: [{ role: 'manager', userId: 5 }], name: 'Project 1' }],
+            totalPages: 1,
+        })
+
+        const projects = await fetchProjects({ includeMembers: true })
+        const [url] = getRequestedUrls(mockedGetPaginatedAsync)
+
+        expect(mockedGetPaginatedAsync)
+            .toHaveBeenCalledTimes(1)
+        expect(url.searchParams.get('fields'))
+            .toBe('members')
+        expect(url.searchParams.get('memberOnly'))
+            .toBeNull()
+        expect(projects[0].members)
+            .toEqual([expect.objectContaining({ role: 'manager', userId: 5 })])
+    })
+})
+
+describe('searchProjects', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('requests one small page by keyword without relation fields', async () => {
+        const mockedGetPaginatedAsync = xhrGetPaginatedAsync as jest.Mock
+
+        mockedGetPaginatedAsync.mockResolvedValue({
+            data: [{ id: 7, name: 'Alpha' }],
+            totalPages: 3,
+        })
+
+        const projects = await searchProjects({
+            keyword: '  alpha ',
+            memberOnly: true,
+            status: 'active',
+        })
+        const [url] = getRequestedUrls(mockedGetPaginatedAsync)
+
+        expect(mockedGetPaginatedAsync)
+            .toHaveBeenCalledTimes(1)
+        expect(Object.fromEntries(url.searchParams.entries()))
+            .toEqual({
+                keyword: 'alpha',
+                memberOnly: 'true',
+                page: '1',
+                perPage: '20',
+                sort: 'lastActivityAt desc',
+                status: 'active',
+            })
+        expect(projects.map(project => project.name))
+            .toEqual(['Alpha'])
+    })
+})
+
+describe('fetchProjectsByIds', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    it('filters by the unique numeric ids in one request', async () => {
+        const mockedGetPaginatedAsync = xhrGetPaginatedAsync as jest.Mock
+
+        mockedGetPaginatedAsync.mockResolvedValue({
+            data: [{ id: 2, name: 'Two' }],
+            totalPages: 1,
+        })
+
+        const projects = await fetchProjectsByIds(['2', 3, '2', '', 'abc'])
+        const [url] = getRequestedUrls(mockedGetPaginatedAsync)
+
+        expect(mockedGetPaginatedAsync)
+            .toHaveBeenCalledTimes(1)
+        expect(Object.fromEntries(url.searchParams.entries()))
+            .toEqual({
+                id: '2,3',
+                page: '1',
+                perPage: '2',
+            })
+        expect(projects.map(project => project.name))
+            .toEqual(['Two'])
+    })
+
+    it('does not call the API without ids', async () => {
+        const mockedGetPaginatedAsync = xhrGetPaginatedAsync as jest.Mock
+
+        await expect(fetchProjectsByIds([]))
+            .resolves
+            .toEqual([])
+        expect(mockedGetPaginatedAsync)
+            .not
+            .toHaveBeenCalled()
     })
 })

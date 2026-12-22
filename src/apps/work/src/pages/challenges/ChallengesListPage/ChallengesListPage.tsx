@@ -48,8 +48,6 @@ import {
     UseFetchChallengeTypesResult,
     useFetchProject,
     UseFetchProjectResult,
-    useFetchProjects,
-    UseFetchProjectsResult,
 } from '../../../lib/hooks'
 import {
     Challenge,
@@ -599,19 +597,14 @@ export const ChallengesListPage: FC = () => {
 
     const challengesResult: UseFetchChallengesResult = useFetchChallenges(fetchParams)
     const challengeTypesResult: UseFetchChallengeTypesResult = useFetchChallengeTypes()
-    const projectsResult: UseFetchProjectsResult = useFetchProjects({
-        memberOnly: !isPrivilegedUser,
-    })
 
     const challengeErrorRef = useRef<string | undefined>()
     const challengeTypesErrorRef = useRef<string | undefined>()
     const projectErrorRef = useRef<string | undefined>()
-    const projectsErrorRef = useRef<string | undefined>()
 
     useErrorToast(challengesResult.error, challengeErrorRef)
     useErrorToast(challengeTypesResult.error, challengeTypesErrorRef)
     useErrorToast(projectResult.error, projectErrorRef)
-    useErrorToast(projectsResult.error, projectsErrorRef)
 
     const handleFiltersChange = useCallback((newFilters: ChallengeFilters) => {
         setFilters({
@@ -711,16 +704,6 @@ export const ChallengesListPage: FC = () => {
             return sortedByDisplayedStatus
         },
         [challengesResult.challenges, sortBy, sortOrder],
-    )
-
-    const projectOptions = useMemo(
-        () => projectsResult.projects
-            .map(project => ({
-                label: project.name,
-                value: String(project.id),
-            }))
-            .sort((projectA, projectB) => projectA.label.localeCompare(projectB.label)),
-        [projectsResult.projects],
     )
 
     useEffect(() => {
@@ -828,7 +811,7 @@ export const ChallengesListPage: FC = () => {
                 onResetFilters={handleResetFilters}
                 challengeTypes={challengeTypesResult.challengeTypes}
                 dashboardMode={!projectIdFromRoute}
-                projectOptions={projectOptions}
+                projectSearchMemberOnly={!isPrivilegedUser}
                 isLoadingChallengeTypes={challengeTypesResult.isLoading}
             />
 

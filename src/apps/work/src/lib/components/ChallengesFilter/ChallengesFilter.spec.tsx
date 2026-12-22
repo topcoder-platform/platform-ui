@@ -1,4 +1,4 @@
-/* eslint-disable import/no-extraneous-dependencies, ordered-imports/ordered-imports */
+/* eslint-disable import/no-extraneous-dependencies, ordered-imports/ordered-imports, react/jsx-no-bind */
 import {
     fireEvent,
     render,
@@ -32,6 +32,31 @@ jest.mock('~/config', () => ({
 }), {
     virtual: true,
 })
+
+jest.mock('../ProjectSearchSelect', () => ({
+    ProjectSearchSelect: (props: {
+        memberOnly?: boolean
+        onChange: (projectId: string | undefined) => void
+        placeholder?: string
+        status?: string
+        value?: string
+    }) => (
+        <div
+            data-member-only={String(!!props.memberOnly)}
+            data-placeholder={props.placeholder}
+            data-status={props.status}
+            data-testid='project-search-select'
+            data-value={props.value ?? ''}
+        >
+            <button onClick={() => props.onChange('300')} type='button'>
+                select-project-300
+            </button>
+            <button onClick={() => props.onChange(undefined)} type='button'>
+                clear-project
+            </button>
+        </div>
+    ),
+}))
 
 jest.mock('react-select', () => {
     const MockSelect = (): JSX.Element => <div data-testid='mock-select' />
@@ -94,5 +119,53 @@ describe('ChallengesFilter', () => {
 
         expect(onResetFilters)
             .toHaveBeenCalledTimes(1)
+    })
+
+    it('uses the project search in dashboard mode and keeps the project id filter format', () => {
+        const onFiltersChange = jest.fn()
+
+        render(
+            <ChallengesFilter
+                challengeTypes={[]}
+                dashboardMode
+                filters={{ name: 'abc', projectId: 200 }}
+                onFiltersChange={onFiltersChange}
+                projectSearchMemberOnly
+            />,
+        )
+
+        const projectSearch = screen.getByTestId('project-search-select')
+
+        expect(projectSearch.getAttribute('data-value'))
+            .toBe('200')
+        expect(projectSearch.getAttribute('data-member-only'))
+            .toBe('true')
+        expect(projectSearch.getAttribute('data-status'))
+            .toBe('active')
+        expect(projectSearch.getAttribute('data-placeholder'))
+            .toBe('All projects')
+
+        fireEvent.click(screen.getByRole('button', { name: 'select-project-300' }))
+
+        expect(onFiltersChange)
+            .toHaveBeenLastCalledWith({ name: 'abc', projectId: '300' })
+
+        fireEvent.click(screen.getByRole('button', { name: 'clear-project' }))
+
+        expect(onFiltersChange)
+            .toHaveBeenLastCalledWith({ name: 'abc', projectId: undefined })
+    })
+
+    it('hides the project search outside dashboard mode', () => {
+        render(
+            <ChallengesFilter
+                challengeTypes={[]}
+                filters={{ projectId: 200 }}
+                onFiltersChange={jest.fn()}
+            />,
+        )
+
+        expect(screen.queryByTestId('project-search-select'))
+            .toBeNull()
     })
 })

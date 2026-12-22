@@ -17,11 +17,13 @@ import {
 
 import {
     CHALLENGE_STATUS,
+    PROJECT_STATUS,
 } from '../../constants'
 import {
     ChallengeFilters,
     ChallengeType,
 } from '../../models'
+import { ProjectSearchSelect } from '../ProjectSearchSelect'
 
 import styles from './ChallengesFilter.module.scss'
 
@@ -36,7 +38,8 @@ interface ChallengesFilterProps {
     onFiltersChange: (newFilters: ChallengeFilters) => void
     onResetFilters?: () => void
     dashboardMode?: boolean
-    projectOptions?: SelectOption[]
+    /** Limits the project filter search to projects the caller is a member of. */
+    projectSearchMemberOnly?: boolean
     isLoadingChallengeTypes?: boolean
 }
 
@@ -137,29 +140,13 @@ export const ChallengesFilter: FC<ChallengesFilterProps> = (props: ChallengesFil
         [challengeTypes],
     )
 
-    const projectSelectOptions = useMemo<SelectOption[]>(
-        () => {
-            const options: SelectOption[] = [
-                {
-                    label: 'All projects',
-                    value: '',
-                },
-            ]
-
-            if (props.projectOptions?.length) {
-                options.push(...props.projectOptions)
-            }
-
-            return options
-        },
-        [props.projectOptions],
-    )
-
     const selectedStatusValue = Array.isArray(filters.status)
         ? (filters.status[0] || '')
         : (filters.status || '')
     const selectedTypeValue = filters.type || ''
-    const selectedProjectValue = String(filters.projectId || '')
+    const selectedProjectValue = filters.projectId
+        ? String(filters.projectId)
+        : undefined
     const containerClassName = dashboardMode
         ? styles.container
         : `${styles.container} ${styles.projectMode}`
@@ -170,10 +157,6 @@ export const ChallengesFilter: FC<ChallengesFilterProps> = (props: ChallengesFil
 
     const selectedType: SelectOption | undefined = challengeTypeOptions.find(
         option => option.value === selectedTypeValue,
-    )
-
-    const selectedProject: SelectOption | undefined = projectSelectOptions.find(
-        option => option.value === selectedProjectValue,
     )
 
     function updateFilters(partial: Partial<ChallengeFilters>): void {
@@ -199,9 +182,9 @@ export const ChallengesFilter: FC<ChallengesFilterProps> = (props: ChallengesFil
         })
     }
 
-    function handleProjectChange(option: SingleValue<SelectOption>): void {
+    function handleProjectChange(projectId: string | undefined): void {
         updateFilters({
-            projectId: option?.value || undefined,
+            projectId,
         })
     }
 
@@ -298,14 +281,13 @@ export const ChallengesFilter: FC<ChallengesFilterProps> = (props: ChallengesFil
             {dashboardMode && (
                 <div className={styles.filterField}>
                     <label htmlFor='work-challenges-project'>Project</label>
-                    <Select
+                    <ProjectSearchSelect
                         inputId='work-challenges-project'
-                        className='react-select-container'
-                        classNamePrefix='select'
-                        options={projectSelectOptions}
-                        value={selectedProject}
+                        memberOnly={props.projectSearchMemberOnly}
                         onChange={handleProjectChange}
-                        isClearable
+                        placeholder='All projects'
+                        status={PROJECT_STATUS.ACTIVE}
+                        value={selectedProjectValue}
                     />
                 </div>
             )}

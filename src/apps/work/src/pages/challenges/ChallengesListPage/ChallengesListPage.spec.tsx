@@ -15,7 +15,6 @@ import {
     useFetchChallengeTypes,
     useFetchChallenges,
     useFetchProject,
-    useFetchProjects,
 } from '../../../lib/hooks'
 import {
     buildProjectLandingPath,
@@ -96,8 +95,18 @@ jest.mock('../../../lib', () => ({
     },
 }))
 jest.mock('../../../lib/components', () => ({
-    ChallengesFilter: (props: { onResetFilters?: () => void }) => (
-        <button onClick={props.onResetFilters} type='button'>
+    ChallengesFilter: (props: {
+        dashboardMode?: boolean
+        onResetFilters?: () => void
+        projectSearchMemberOnly?: boolean
+    }) => (
+        <button
+            data-dashboard-mode={String(!!props.dashboardMode)}
+            data-project-search-member-only={String(!!props.projectSearchMemberOnly)}
+            data-testid='challenges-filter'
+            onClick={props.onResetFilters}
+            type='button'
+        >
             Reset Filters
         </button>
     ),
@@ -147,7 +156,6 @@ jest.mock('../../../lib/hooks', () => ({
     useFetchChallenges: jest.fn(),
     useFetchChallengeTypes: jest.fn(),
     useFetchProject: jest.fn(),
-    useFetchProjects: jest.fn(),
 }))
 jest.mock('../../../lib/utils', () => ({
     buildProjectLandingPath: jest.fn((project: { id?: string | number }) => `/projects/${project.id}/challenges`),
@@ -168,7 +176,6 @@ const mockedCheckProjectAccess = checkProjectAccess as jest.Mock
 const mockedUseFetchChallenges = useFetchChallenges as jest.Mock
 const mockedUseFetchChallengeTypes = useFetchChallengeTypes as jest.Mock
 const mockedUseFetchProject = useFetchProject as jest.Mock
-const mockedUseFetchProjects = useFetchProjects as jest.Mock
 const mockedCanCreateEngagement = canCreateEngagement as jest.Mock
 const mockedCheckCanEditProjectDetails = checkCanEditProjectDetails as jest.Mock
 const mockedGetAuthAccessToken = getAuthAccessToken as jest.Mock
@@ -246,11 +253,6 @@ describe('ChallengesListPage', () => {
             isLoading: false,
             project: undefined,
         })
-        mockedUseFetchProjects.mockReturnValue({
-            error: undefined,
-            isLoading: false,
-            projects: [],
-        })
         mockedBuildProjectLandingPath.mockImplementation(
             (project: { id?: string | number }) => `/projects/${project.id}/challenges`,
         )
@@ -266,6 +268,34 @@ describe('ChallengesListPage', () => {
                 memberId: 12345,
                 projectId: undefined,
             }))
+    })
+
+    it('limits the project filter search to member projects for non-privileged users', () => {
+        renderPage('/challenges', '/challenges')
+
+        const filter = screen.getByTestId('challenges-filter')
+
+        expect(filter.getAttribute('data-dashboard-mode'))
+            .toBe('true')
+        expect(filter.getAttribute('data-project-search-member-only'))
+            .toBe('true')
+    })
+
+    it('lets admins search every project in the project filter', () => {
+        renderPage(
+            '/challenges',
+            '/challenges',
+            {
+                ...defaultContextValue,
+                isAdmin: true,
+                isCopilot: false,
+                userRoles: ['administrator'],
+            },
+        )
+
+        expect(screen.getByTestId('challenges-filter')
+            .getAttribute('data-project-search-member-only'))
+            .toBe('false')
     })
 
     it('waits for member scope before fetching dashboard challenges for non-privileged users', () => {

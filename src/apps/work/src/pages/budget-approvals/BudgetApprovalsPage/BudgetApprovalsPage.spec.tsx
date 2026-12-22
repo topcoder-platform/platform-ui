@@ -13,6 +13,7 @@ import { MemoryRouter } from 'react-router-dom'
 import {
     useFetchChallenges,
     useFetchProjects,
+    useFetchProjectsByIds,
 } from '../../../lib/hooks'
 import { WorkAppContextModel } from '../../../lib/models'
 
@@ -39,6 +40,15 @@ jest.mock('~/libs/ui', () => ({
 })
 jest.mock('../../../lib/components', () => ({
     Pagination: () => <div>Pagination</div>,
+    ProjectSearchSelect: (props: { inputId: string; memberOnly?: boolean; value?: string }) => (
+        <div
+            data-member-only={String(!!props.memberOnly)}
+            data-testid='project-search-select'
+            data-value={props.value ?? ''}
+        >
+            {props.inputId}
+        </div>
+    ),
 }))
 jest.mock('../../../lib/constants', () => ({
     CHALLENGE_APPROVAL_STATUS: {
@@ -51,6 +61,9 @@ jest.mock('../../../lib/constants', () => ({
     PROJECT_ROLES: {
         COPILOT: 'copilot',
         MANAGER: 'manager',
+    },
+    PROJECT_STATUS: {
+        ACTIVE: 'active',
     },
 }))
 jest.mock('../../../lib/contexts', () => {
@@ -73,6 +86,7 @@ jest.mock('../../../lib/contexts', () => {
 jest.mock('../../../lib/hooks', () => ({
     useFetchChallenges: jest.fn(),
     useFetchProjects: jest.fn(),
+    useFetchProjectsByIds: jest.fn(),
 }))
 jest.mock('react-select', () => ({
     __esModule: true,
@@ -108,6 +122,7 @@ jest.mock('react-select', () => ({
 
 const mockedUseFetchChallenges = useFetchChallenges as jest.Mock
 const mockedUseFetchProjects = useFetchProjects as jest.Mock
+const mockedUseFetchProjectsByIds = useFetchProjectsByIds as jest.Mock
 
 const managerContextValue: WorkAppContextModel = {
     isAdmin: false,
@@ -147,6 +162,11 @@ describe('BudgetApprovalsPage', () => {
             error: undefined,
             isLoading: false,
             isValidating: false,
+            projects: [],
+        })
+        mockedUseFetchProjectsByIds.mockReturnValue({
+            error: undefined,
+            isLoading: false,
             projects: [],
         })
     })
@@ -199,6 +219,8 @@ describe('BudgetApprovalsPage', () => {
 
         expect(mockedUseFetchProjects)
             .toHaveBeenCalledWith({
+                enabled: true,
+                includeMembers: true,
                 memberOnly: true,
             })
         expect(mockedUseFetchChallenges)
@@ -213,5 +235,76 @@ describe('BudgetApprovalsPage', () => {
             .toBeNull()
         expect(screen.queryByRole('option', { name: 'Write Project' }))
             .toBeNull()
+    })
+
+    it('lets admins search projects and only looks up names for the projects shown', () => {
+        const MockWorkAppContext = mockWorkAppContext
+
+        mockedUseFetchChallenges.mockReturnValue({
+            challenges: [
+                {
+                    id: 'challenge-1',
+                    name: 'First Challenge',
+                    projectId: 100,
+                },
+                {
+                    id: 'challenge-2',
+                    name: 'Second Challenge',
+                    projectId: 200,
+                },
+            ],
+            error: undefined,
+            isLoading: false,
+            isValidating: false,
+            metadata: {
+                page: 1,
+                perPage: 10,
+                total: 2,
+                totalPages: 1,
+            },
+            mutate: jest.fn(),
+        })
+        mockedUseFetchProjectsByIds.mockReturnValue({
+            error: undefined,
+            isLoading: false,
+            projects: [{
+                id: 100,
+                name: 'Project One Hundred',
+            }],
+        })
+
+        render(
+            <MockWorkAppContext.Provider value={{
+                ...managerContextValue,
+                isAdmin: true,
+                isManager: false,
+                userRoles: ['administrator'],
+            }}
+            >
+                <MemoryRouter>
+                    <BudgetApprovalsPage />
+                </MemoryRouter>
+            </MockWorkAppContext.Provider>,
+        )
+
+        expect(mockedUseFetchProjects)
+            .toHaveBeenCalledWith(expect.objectContaining({
+                enabled: false,
+            }))
+        expect(mockedUseFetchChallenges)
+            .toHaveBeenCalledWith(expect.objectContaining({
+                enabled: true,
+                projectIds: undefined,
+            }))
+        expect(mockedUseFetchProjectsByIds)
+            .toHaveBeenLastCalledWith(['100', '200'])
+        expect(screen.getByTestId('project-search-select')
+            .getAttribute('data-member-only'))
+            .toBe('false')
+        expect(screen.getByRole('link', { name: 'Project One Hundred' }))
+            .toBeTruthy()
+        // Unresolved projects fall back to their id, as before.
+        expect(screen.getByRole('link', { name: '200' }))
+            .toBeTruthy()
     })
 })
