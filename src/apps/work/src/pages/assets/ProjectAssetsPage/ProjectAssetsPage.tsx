@@ -12,7 +12,7 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import classNames from 'classnames'
 
-import { PageWrapper } from '~/apps/review/src/lib'
+import { PageWrapper } from '~/apps/review/src/lib/components/PageWrapper'
 import { pickFiles, UploadedFile } from '~/libs/shared/lib/services/s3-upload'
 import { EnvironmentConfig } from '~/config'
 import {

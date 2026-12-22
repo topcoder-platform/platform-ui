@@ -26,7 +26,7 @@ import { ProjectAssetsPage } from './ProjectAssetsPage'
 var mockWorkAppContext: Context<WorkAppContextModel>
 
 jest.mock('~/libs/shared/lib/services/s3-upload', () => ({ pickFiles: jest.fn() }), { virtual: true })
-jest.mock('~/apps/review/src/lib', () => ({
+jest.mock('~/apps/review/src/lib/components/PageWrapper', () => ({
     PageWrapper: (
         props: PropsWithChildren<{
             pageTitle?: string

@@ -2,7 +2,7 @@ import { FC } from 'react'
 import { Link } from 'react-router-dom'
 
 import { BreadCrumbData } from '../../models'
-import { useAppNavigate } from '../../hooks'
+import { useAppNavigate } from '../../hooks/useAppNavigate'
 
 import styles from './BreadCrumb.module.scss'
 

@@ -3,7 +3,7 @@ import { FC, useEffect, useMemo, useState } from 'react'
 import { useWindowSize, WindowSize } from '~/libs/shared'
 import { Button, IconOutline } from '~/libs/ui'
 
-import { useEventCallback } from '../../../hooks'
+import { useEventCallback } from '../../../hooks/useEventCallback'
 
 import styles from './Pagination.module.scss'
 

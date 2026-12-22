@@ -14,7 +14,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { yupResolver } from '@hookform/resolvers/yup'
 import { Button } from '~/libs/ui'
-import { PageWrapper } from '~/apps/review/src/lib'
+import { PageWrapper } from '~/apps/review/src/lib/components/PageWrapper'
 
 import {
     ErrorMessage,

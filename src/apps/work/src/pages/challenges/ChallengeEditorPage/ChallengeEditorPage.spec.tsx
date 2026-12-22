@@ -58,7 +58,7 @@ jest.mock('../../../lib/services/resources.service', () => ({
     fetchResources: jest.fn(),
 }))
 
-jest.mock('~/apps/review/src/lib', () => ({
+jest.mock('~/apps/review/src/lib/components/PageWrapper', () => ({
     PageWrapper: (
         props: PropsWithChildren<{
             pageTitle?: string

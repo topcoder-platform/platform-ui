@@ -22,7 +22,7 @@ import { UsersManagementPage } from './UsersManagementPage'
 
 var mockWorkAppContext: Context<WorkAppContextModel>
 
-jest.mock('~/apps/review/src/lib', () => ({
+jest.mock('~/apps/review/src/lib/components/PageWrapper', () => ({
     PageWrapper: (
         props: PropsWithChildren<{
             backUrl?: string

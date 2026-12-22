@@ -2,7 +2,7 @@ import { FC, PropsWithChildren, ReactNode, useContext } from 'react'
 import { Link } from 'react-router-dom'
 
 import { IconOutline } from '~/libs/ui'
-import { PageWrapper, PageWrapperProps } from '~/apps/review/src/lib'
+import { PageWrapper, PageWrapperProps } from '~/apps/review/src/lib/components/PageWrapper'
 
 import { useFetchProject } from '../../hooks'
 import { ProjectListTabs } from '../ProjectListTabs'

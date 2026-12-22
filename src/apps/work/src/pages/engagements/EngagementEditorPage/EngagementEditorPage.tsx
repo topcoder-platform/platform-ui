@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 
-import { PageWrapper } from '~/apps/review/src/lib'
+import { PageWrapper } from '~/apps/review/src/lib/components/PageWrapper'
 
 import {
     ErrorMessage,

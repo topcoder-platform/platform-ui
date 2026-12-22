@@ -8,7 +8,7 @@ import {
 import { Link } from 'react-router-dom'
 import Select, { SingleValue } from 'react-select'
 
-import { PageWrapper } from '~/apps/review/src/lib'
+import { PageWrapper } from '~/apps/review/src/lib/components/PageWrapper'
 import { IconOutline } from '~/libs/ui'
 
 import {

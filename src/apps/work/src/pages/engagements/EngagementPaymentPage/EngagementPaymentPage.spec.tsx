@@ -38,7 +38,7 @@ import {
     EngagementPaymentPage,
 } from './EngagementPaymentPage'
 
-jest.mock('~/apps/review/src/lib', () => ({
+jest.mock('~/apps/review/src/lib/components/PageWrapper', () => ({
     PageWrapper: (props: PropsWithChildren<unknown>): JSX.Element => <div>{props.children}</div>,
 }), {
     virtual: true,

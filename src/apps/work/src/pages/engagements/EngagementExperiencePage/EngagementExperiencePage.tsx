@@ -15,7 +15,7 @@ import {
 import {
     MemberExperience,
 } from '~/apps/engagements/src/lib/models'
-import { PageWrapper } from '~/apps/review/src/lib'
+import { PageWrapper } from '~/apps/review/src/lib/components/PageWrapper'
 
 import {
     ErrorMessage,

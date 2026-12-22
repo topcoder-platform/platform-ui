@@ -18,7 +18,7 @@ import { EngagementEditorPage } from './EngagementEditorPage'
 
 var mockWorkAppContext: Context<WorkAppContextModel>
 
-jest.mock('~/apps/review/src/lib', () => ({
+jest.mock('~/apps/review/src/lib/components/PageWrapper', () => ({
     PageWrapper: (props: PropsWithChildren<{ pageTitle?: string }>) => (
         <div>
             <h1>{props.pageTitle}</h1>

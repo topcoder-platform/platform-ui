@@ -23,7 +23,7 @@ import { openResolvedUrlInNewTab } from '../../../lib/utils/navigation.utils'
 
 import { EngagementLeadDetailPage } from './EngagementLeadDetailPage'
 
-jest.mock('~/apps/review/src/lib', () => ({
+jest.mock('~/apps/review/src/lib/components/PageWrapper', () => ({
     PageWrapper: (props: { children?: React.ReactNode, pageTitle: string }) => (
         <div>
             <h1>{props.pageTitle}</h1>

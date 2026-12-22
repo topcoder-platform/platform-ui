@@ -5,7 +5,7 @@ import {
     useState,
 } from 'react'
 
-import { useOnComponentDidMount } from '~/apps/admin/src/lib/hooks'
+import { useOnComponentDidMount } from '~/apps/admin/src/lib/hooks/useOnComponentDidMount'
 import { TokenModel } from '~/libs/core'
 
 import {
