@@ -24,7 +24,7 @@ import {
     userManagementRouteId,
     websitePublicationRouteId,
 } from './config/routes.config'
-import { administratorOnlyRoles, adminReportsAccessRoles } from './lib/utils'
+import { administratorOnlyRoles, adminReportsAccessRoles } from './lib/utils/access'
 import { platformSkillRouteId } from './platform/routes.config'
 import AdminHomeRedirect from './AdminHomeRedirect'
 

@@ -13,7 +13,7 @@ import { Placement } from '@popperjs/core'
 import { Portal } from '~/libs/ui'
 import { useClickOutsideMultipleElements } from '~/libs/shared'
 
-import { useOnScroll } from '../../../hooks'
+import { useOnScroll } from '../../../hooks/useOnScroll'
 
 import styles from './DropdownMenu.module.scss'
 

@@ -41,7 +41,8 @@ export * from './review-context-seed.utils'
 export * from './sorting.utils'
 export * from './storage.utils'
 export * from './submission-limit.utils'
-export * from './timezone.utils'
+// timezone.utils is intentionally not re-exported: it pulls in the ~1.4 MB
+// city-timezones dataset. Import it directly from './timezone.utils' if needed.
 export * from './toast.utils'
 export * from './user.utils'
 export * from './validation.utils'

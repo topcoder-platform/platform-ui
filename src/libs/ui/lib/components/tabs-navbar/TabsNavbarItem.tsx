@@ -13,7 +13,7 @@ import {
 } from 'react'
 import classNames from 'classnames'
 
-import { DropdownMenu } from '~/apps/admin/src/lib'
+import { DropdownMenu } from '~/apps/admin/src/lib/components/common/DropdownMenu'
 import { useWindowSize, WindowSize } from '~/libs/shared'
 
 import { IconOutline } from '../svgs'
