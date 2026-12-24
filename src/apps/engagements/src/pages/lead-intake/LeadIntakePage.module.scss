@@ -551,6 +551,18 @@ $brand-teal: #007D79;
     border-color: $tc-2026-danger !important;
 }
 
+.recaptchaNotice {
+    color: $text-secondary;
+    font-size: 12px;
+    line-height: 18px;
+    margin: 12px 0 0;
+
+    a {
+        color: inherit;
+        text-decoration: underline;
+    }
+}
+
 .submitSection {
     align-items: center;
     display: flex;

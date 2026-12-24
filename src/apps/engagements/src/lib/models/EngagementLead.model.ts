@@ -74,6 +74,8 @@ export interface CreateEngagementLeadIntakeRequest {
     maximumCost: string
     priority?: LeadPriority | string
     additionalRequirements?: string
+    // reCAPTCHA v3 token for the submission, verified by engagements-api.
+    recaptchaToken?: string
 }
 
 export type CreateWiproDirectEngagementLeadIntakeRequest = Pick<
@@ -88,6 +90,7 @@ export type CreateWiproDirectEngagementLeadIntakeRequest = Pick<
     | 'workingHoursPerDay'
     | 'timeZoneRequirement'
     | 'remoteWorkAccepted'
+    | 'recaptchaToken'
     | 'workLocationRestrictions'
 > & {
     preferredStartDate?: string

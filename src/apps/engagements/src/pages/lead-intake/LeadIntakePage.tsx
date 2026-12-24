@@ -4,6 +4,7 @@ import {
     forwardRef,
     ReactNode,
     useCallback,
+    useEffect,
     useState,
 } from 'react'
 import {
@@ -20,6 +21,7 @@ import AsyncCreatableSelect from 'react-select/async-creatable'
 import DatePicker from 'react-datepicker'
 import classNames from 'classnames'
 
+import { EnvironmentConfig } from '~/config'
 import { SearchUserSkill } from '~/libs/core'
 import { TOPCODER_URL } from '~/config/environments/default.env'
 import { autoCompleteSkills, InputSkillSelector } from '~/libs/shared'
@@ -41,6 +43,7 @@ import {
     submitEngagementLeadIntake,
     submitWiproDirectEngagementLeadIntake,
 } from '../../lib/services/engagement-leads.service'
+import { getRecaptchaToken, loadRecaptcha } from '../../lib/utils/recaptcha.utils'
 
 import { SMU_OPTIONS } from './lead-intake.constants'
 import { leadIntakeSchema, wiproDirectLeadIntakeSchema } from './lead-intake.schema'
@@ -50,6 +53,16 @@ import styles from './LeadIntakePage.module.scss'
 const REMOTE_WORK_HINT = [
     'Topcoder Flexi-Talent resources operate remotely.',
     'Please confirm whether a fully remote engagement is acceptable',
+].join(' ')
+
+const RECAPTCHA_ACTIONS: Record<LeadIntakeVariant, string> = {
+    wiproConsumption: 'engagement_lead_intake',
+    wiproDirect: 'engagement_lead_intake_wipro_direct',
+}
+
+const RECAPTCHA_ERROR = [
+    'We could not verify that this request came from a person.',
+    'Please allow Google reCAPTCHA (disable content blockers for this site) and try again.',
 ].join(' ')
 
 const MIN_PREFERRED_START_DATE = ((): Date => {
@@ -137,10 +150,33 @@ const RESOLVERS: Record<LeadIntakeVariant, Resolver<LeadIntakeFormData>> = {
     wiproDirect: yupResolver(wiproDirectLeadIntakeSchema) as unknown as Resolver<LeadIntakeFormData>,
 }
 
-function submitLeadIntake(variant: LeadIntakeVariant, values: LeadIntakeFormData): Promise<unknown> {
+function submitLeadIntake(
+    variant: LeadIntakeVariant,
+    values: LeadIntakeFormData,
+    recaptchaToken: string | undefined,
+): Promise<unknown> {
     return variant === 'wiproDirect'
-        ? submitWiproDirectEngagementLeadIntake(buildWiproDirectIntakeRequest(values))
-        : submitEngagementLeadIntake(buildIntakeRequest(values))
+        ? submitWiproDirectEngagementLeadIntake({ ...buildWiproDirectIntakeRequest(values), recaptchaToken })
+        : submitEngagementLeadIntake({ ...buildIntakeRequest(values), recaptchaToken })
+}
+
+/**
+ * Gets the reCAPTCHA token for an intake submission.
+ *
+ * @returns the token, or undefined when no site key is configured (local builds).
+ * @throws Error with a user-facing message when reCAPTCHA is configured but unavailable.
+ */
+async function getIntakeRecaptchaToken(variant: LeadIntakeVariant): Promise<string | undefined> {
+    const siteKey = EnvironmentConfig.RECAPTCHA_SITE_KEY
+    if (!siteKey) {
+        return undefined
+    }
+
+    try {
+        return await getRecaptchaToken(siteKey, RECAPTCHA_ACTIONS[variant])
+    } catch {
+        throw new Error(RECAPTCHA_ERROR)
+    }
 }
 
 interface FieldProps {
@@ -738,6 +774,14 @@ const LeadIntakePage: FC<LeadIntakePageProps> = (props: LeadIntakePageProps) => 
 
     const [submitting, setSubmitting] = useState<boolean>(false)
 
+    // Load reCAPTCHA with the page so it can score the visit before the form is submitted.
+    useEffect(() => {
+        if (EnvironmentConfig.RECAPTCHA_SITE_KEY) {
+            loadRecaptcha(EnvironmentConfig.RECAPTCHA_SITE_KEY)
+                .catch(() => undefined)
+        }
+    }, [])
+
     const onSubmit = useCallback(async (values: LeadIntakeFormData): Promise<void> => {
         if (submitting) {
             return
@@ -747,7 +791,8 @@ const LeadIntakePage: FC<LeadIntakePageProps> = (props: LeadIntakePageProps) => 
         setSubmitError(undefined)
 
         try {
-            await submitLeadIntake(variant, values)
+            const recaptchaToken = await getIntakeRecaptchaToken(variant)
+            await submitLeadIntake(variant, values, recaptchaToken)
             setSubmitted(true)
         } catch (err: any) {
             const message = err?.response?.data?.message
@@ -1079,6 +1124,24 @@ const LeadIntakePage: FC<LeadIntakePageProps> = (props: LeadIntakePageProps) => 
                                         />
                                     </div>
                                 </section>
+                            )}
+
+                            {!!EnvironmentConfig.RECAPTCHA_SITE_KEY && (
+                                <p className={styles.recaptchaNotice}>
+                                    This site is protected by reCAPTCHA and the Google
+                                    {' '}
+                                    <a href='https://policies.google.com/privacy' rel='noreferrer' target='_blank'>
+                                        Privacy Policy
+                                    </a>
+                                    {' '}
+                                    and
+                                    {' '}
+                                    <a href='https://policies.google.com/terms' rel='noreferrer' target='_blank'>
+                                        Terms of Service
+                                    </a>
+                                    {' '}
+                                    apply.
+                                </p>
                             )}
 
                             <div className={styles.submitSection}>
