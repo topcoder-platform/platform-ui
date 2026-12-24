@@ -115,6 +115,7 @@ export interface GlobalConfig {
         OPPORTUNITIES_URL: string
     },
     UPLOADS_API_URL: string
+    RECAPTCHA_SITE_KEY: string
     SKILLS_EXTRACTION_WORKFLOW_ID: string
     RAG_CHALLENGE_INGESTION_WORKFLOW_ID: string
     RAG_CHALLENGE_BULK_INGESTION_WORKFLOW_ID: string
