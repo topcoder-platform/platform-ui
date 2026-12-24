@@ -327,3 +327,10 @@ export const REVIEW = {
 export const SUBDOMAIN = window.location.hostname.split('.')[0]
 
 export const UPLOADS_API_URL = getReactEnv<string>('UPLOADS_API_URL', `${API.V6}/uploads/files`)
+
+// Public reCAPTCHA v3 site key (the same key www.topcoder.com uses). Site keys are public by design;
+// the matching secret is only used server-side to verify tokens.
+export const RECAPTCHA_SITE_KEY = getReactEnv<string>(
+    'RECAPTCHA_SITE_KEY',
+    '6Ld3-3kpAAAAAKRVy8cwIgJhaem-nNPh6e8lHwKi',
+)
