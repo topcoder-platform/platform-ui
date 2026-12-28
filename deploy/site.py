@@ -30,6 +30,9 @@ REQUIRED_VARIABLES = PUBLIC_VARIABLES - {
     'REACT_APP_RESTRICT_TALENT_SEARCH', 'REACT_APP_ENABLE_EMSI_SKILLS',
 }
 NO_CACHE = 'no-cache,no-store,max-age=0'
+# Browsers revalidate HTML shells on every load; CloudFront may hold them for five
+# minutes. Each release invalidates /* before verifying, so a deploy is never stale.
+HTML_CACHE = 'max-age=0,s-maxage=300,must-revalidate'
 OPERATIONS = {
     'sts': {'get-caller-identity'},
     's3api': {'get-object', 'head-object', 'put-object', 'get-bucket-versioning'},
@@ -224,7 +227,8 @@ def verify_artifact(m, root, metadata, source):
 def put(aws, m, key, path, source):
     digest = hashlib.sha256(Path(path).read_bytes()).digest()
     aws.call('s3api', 'put-object', extra=('--body', str(path)), Bucket=m['bucket'], Key=key,
-        ContentType='text/html' if key.endswith('.html') else 'application/json', CacheControl=NO_CACHE,
+        ContentType='text/html' if key.endswith('.html') else 'application/json',
+        CacheControl=HTML_CACHE if key.endswith('.html') else NO_CACHE,
         ChecksumSHA256=base64.b64encode(digest).decode(), Metadata={'source-revision': source})
 
 
