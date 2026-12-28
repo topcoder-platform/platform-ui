@@ -164,6 +164,21 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual([key for key, _ in aws.puts[-5:]],
                          ['asset-manifest.json', 'index.html', 'gigs/index.html', 'timeline-wall/index.html', 'statistics/index.html'])
 
+    def test_html_shells_are_edge_cacheable_and_manifest_is_not(self):
+        calls = []
+        aws = type('Recorder', (), {'call': lambda _, *args, **kw: calls.append(kw)})()
+        for key in ['index.html', 'gigs/index.html', 'asset-manifest.json']:
+            path = self.root / key.replace('/', '-')
+            path.write_bytes(b'x')
+            site.put(aws, self.m, key, path, 'a' * 40)
+        self.assertEqual([(c['Key'], c['ContentType'], c['CacheControl']) for c in calls], [
+            ('index.html', 'text/html', site.HTML_CACHE),
+            ('gigs/index.html', 'text/html', site.HTML_CACHE),
+            ('asset-manifest.json', 'application/json', site.NO_CACHE),
+        ])
+        self.assertIn('s-maxage=300', site.HTML_CACHE)
+        self.assertNotIn('no-store', site.HTML_CACHE)
+
 
 class FakeAWS:
     def __init__(self, manifest, fail_sync=False):

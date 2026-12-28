@@ -27,17 +27,18 @@ test('redirects both legacy list paths only on dev Topgear, preserving encoded a
 });
 
 test('preserves production, unrelated hosts, challenge details and assets', () => {
-    for (const [host, path] of [
-        ['topgear.topcoder.com', '/challenges'],
-        ['platform-ui.topcoder-dev.com', '/challenges'],
-        ['sales.topcoder-dev.com', '/'],
-        ['topgear.topcoder-dev.com', '/challenges/123'],
-        ['topgear.topcoder-dev.com', '/opportunities/challenge'],
-        ['topgear.topcoder-dev.com', '/static/js/main.js'],
+    // Not redirected; app routes are served the root shell by the SPA rewrite.
+    for (const [host, path, uri] of [
+        ['topgear.topcoder.com', '/challenges', '/index.html'],
+        ['platform-ui.topcoder-dev.com', '/challenges', '/index.html'],
+        ['sales.topcoder-dev.com', '/', '/index.html'],
+        ['topgear.topcoder-dev.com', '/challenges/123', '/index.html'],
+        ['topgear.topcoder-dev.com', '/opportunities/challenge', '/index.html'],
+        ['topgear.topcoder-dev.com', '/static/js/main.js', '/static/js/main.js'],
     ]) {
         const { request, result } = route(host, path);
         assert.equal(result, request);
-        assert.equal(result.uri, path);
+        assert.equal(result.uri, uri);
     }
 });
 

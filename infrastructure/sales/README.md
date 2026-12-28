@@ -14,9 +14,11 @@ renders the Sales page at `/`, so no Sales-specific build or upload is needed.
 | Host | `sales.topcoder-dev.com` |
 | Viewer request function | `platform-sales-dev-viewer-request` |
 
-`dev-viewer-request.js` mirrors the live viewer-request function. It has no Sales
-branch: Sales requests pass through unchanged and deep links fall back to the root
-`/index.html` through the distribution's 403/404 custom error responses. The
+`dev-viewer-request.js` mirrors the live viewer-request function, including the
+Academy, Statistics and Timeline fragments. It has no Sales branch: Sales deep
+links are rewritten to the root `/index.html` by the
+[SPA route rewrite](../spa-routing/README.md). The distribution's 403/404 custom
+error responses remain as the fallback. The
 function also redirects `/challenges` (with an optional trailing slash) only on
 `topgear.topcoder-dev.com` to `/opportunities/challenge`, preserving repeated and
 encoded query parameters. This is a temporary, uncached HTTP 302; production is

@@ -37,8 +37,11 @@ The build records the source revision, configuration digest, and every artifact
 file's digest. Deployment checks these before assuming its role. It verifies the
 CloudFront origin and requires S3 versioning, uploads assets first, and publishes
 `asset-manifest.json`, `index.html`, and the `/gigs/index.html` alias last.
-Old assets are retained. Hashed files under `static/` have long-lived caching;
-entry points and other files require revalidation.
+Old assets are retained. Hashed files under `static/` have long-lived caching.
+The HTML entry points use `max-age=0,s-maxage=300,must-revalidate`: browsers
+revalidate on every load, and CloudFront can serve the shell from the edge for
+five minutes. The release's `/*` invalidation clears it. `asset-manifest.json`
+and other files are not cached.
 
 The job waits for CloudFront invalidation and checks that the public HTML matches
 the approved artifact. If promotion or verification fails after entry-point
